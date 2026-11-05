@@ -99,12 +99,18 @@ where
         clock: impl Fn() -> u64 + Send + Sync + 'static,
     ) -> Result<EnrollmentPublication> {
         let (current, expected) = self.capture_checkpoint(clock).await?;
+        let devices: Arc<dyn cgts::cblc::current_device::CurrentDevices> =
+            Arc::new(RosterDevices {
+                membership: self.membership.clone(),
+                runtime: tokio::runtime::Handle::current(),
+            });
         let (response, _) = self
             .gates
             .account_host(
                 cgts::HostRequest::PrepareCheckpoint {
                     expected,
                     authority: current.clone(),
+                    devices,
                 },
                 current.clone(),
             )
@@ -233,6 +239,32 @@ where
             }),
         });
         Ok((current, expected))
+    }
+}
+
+/// The member registry as the roster slot builder asks it, at build time, from the account
+/// worker: is this delegation's device key still a current device of the member it names?
+/// Revocations were flushed in `capture_checkpoint` before the build. The question names only
+/// the grant's pseudonym and device key, both already in the roster entry; the answer is yes or
+/// no. A failed registry read refuses the whole build instead of admitting anyone.
+struct RosterDevices<M, L, C> {
+    membership: cmbr::Membership<M, L, C>,
+    runtime: tokio::runtime::Handle,
+}
+impl<M, L, C> cgts::cblc::current_device::CurrentDevices for RosterDevices<M, L, C>
+where
+    M: cmbr::Storage + Send + Sync + 'static,
+    L: clbs::Verifier + Send + Sync + 'static,
+    C: clbs::Clock + Send + Sync + 'static,
+{
+    fn is_current(
+        &self,
+        pseudonym: &str,
+        device: &[u8; 32],
+    ) -> std::result::Result<bool, cgts::cblc::Error> {
+        self.runtime
+            .block_on(self.membership.device_is_current(pseudonym, device))
+            .map_err(|_| cgts::cblc::Error::Storage)
     }
 }
 
