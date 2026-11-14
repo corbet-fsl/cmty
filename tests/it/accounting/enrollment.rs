@@ -377,3 +377,57 @@ async fn scheduled_boundary_crossed_inside_publisher_reads_refuses_commit() {
 }
 #[path = "enrollment/gaps.rs"]
 mod gaps;
+
+/// The roster slot builder asks the member registry (`RosterDevices`) at build time: a slot
+/// holds a delegation whose device the registry lists, and the next slot leaves it out once
+/// the registry no longer lists that device, although the delegation itself has not expired
+/// (it lives until the grant's end). The registry row is changed directly, without a
+/// revocation event, so the answer of the registry is the only thing that differs.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_next_slot_leaves_out_a_delegation_whose_device_the_registry_no_longer_lists() {
+    use cmbr::Storage as _;
+    let (f, value) = member().await;
+    let auth = Arc::new(f.auth.authentication.clone());
+    let session: Arc<dyn AccountSession> = Arc::new(Session(f.clock.clone()));
+    // The delegation outlives both slots below: only the registry can leave it out.
+    assert!(value.expires_at > NOW + 2_000);
+    let pseudonym = value.admission.pseudonym.clone();
+    let entry = f
+        .engine
+        .enroll_account(auth, value, NOW, session)
+        .await
+        .unwrap();
+    let publish = |at: u64| {
+        f.clock
+            .0
+            .store(at as i64, std::sync::atomic::Ordering::SeqCst);
+        let read = f.clock.clone();
+        f.engine
+            .publish_account_checkpoint(move || clbs::Clock::now(&read).unwrap() as u64)
+    };
+    // The device is current: the registry answers yes and the slot holds the delegation.
+    let first = publish(NOW).await.unwrap();
+    assert_eq!(first.delegations.len(), 1);
+    assert_eq!(first.delegations[0].entry, entry);
+    // The registry stops listing the delegation's device.
+    let registry = cmbr::LibsqlStorage::new(&f.db, "example").unwrap();
+    registry
+        .set_device_keys(&pseudonym, f.credential_id.as_ref(), &[])
+        .await
+        .unwrap();
+    assert!(
+        !f.engine
+            .membership()
+            .device_is_current(&pseudonym, &DEVICES[0])
+            .await
+            .unwrap()
+    );
+    // The next slot leaves the delegation out; with no other delegation there is no roster.
+    assert!(matches!(publish(NOW + 1_000).await, Err(Error::Reconcile)));
+    f.engine
+        .account_shutdown()
+        .unwrap()
+        .shutdown()
+        .await
+        .unwrap();
+}
