@@ -431,3 +431,46 @@ async fn the_next_slot_leaves_out_a_delegation_whose_device_the_registry_no_long
         .await
         .unwrap();
 }
+
+/// Review L4: when the member registry cannot be read, `RosterDevices` answers an error and the
+/// slot builder refuses the whole slot (fail closed), instead of admitting the delegation unchecked.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_unreadable_member_registry_refuses_the_next_slot() {
+    let (f, value) = member().await;
+    let auth = Arc::new(f.auth.authentication.clone());
+    let session: Arc<dyn AccountSession> = Arc::new(Session(f.clock.clone()));
+    assert!(value.expires_at > NOW + 2_000);
+    let pseudonym = value.admission.pseudonym.clone();
+    f.engine
+        .enroll_account(auth, value, NOW, session)
+        .await
+        .unwrap();
+    let publish = |at: u64| {
+        f.clock
+            .0
+            .store(at as i64, std::sync::atomic::Ordering::SeqCst);
+        let read = f.clock.clone();
+        f.engine
+            .publish_account_checkpoint(move || clbs::Clock::now(&read).unwrap() as u64)
+    };
+    assert_eq!(publish(NOW).await.unwrap().delegations.len(), 1);
+    // The registry row of the member's device is unreadable (a text key where the registry
+    // stores a 32-byte blob): every registry answer about this member is an error.
+    let corrupted =
+        f.db.community("example")
+            .unwrap()
+            .execute(
+                "UPDATE cmbr_device_keys SET signing_key = ?1 WHERE subject = ?2",
+                ["0".repeat(32), pseudonym.clone()],
+            )
+            .await
+            .unwrap();
+    assert_eq!(corrupted, 1);
+    assert!(matches!(publish(NOW + 1_000).await, Err(Error::Reconcile)));
+    f.engine
+        .account_shutdown()
+        .unwrap()
+        .shutdown()
+        .await
+        .unwrap();
+}
