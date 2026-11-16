@@ -32,18 +32,20 @@ fn public_key() -> &'static Vec<u8> {
     })
 }
 
+type Engine = Community<
+    crate::storage::LibsqlStorage,
+    cmbr::LibsqlStorage,
+    support::Authority,
+    Clock,
+    cgts::LibsqlStore,
+    cgts::LegalGate<cgts::legal_storage::LibsqlStore, support::Authority>,
+    crate::adapters::SharedRulebook<crbk::LibsqlStore>,
+    cplc::LibsqlStore,
+    csgn::LibsqlStore,
+>;
+
 struct World {
-    engine: Community<
-        crate::storage::LibsqlStorage,
-        cmbr::LibsqlStorage,
-        support::Authority,
-        Clock,
-        cgts::LibsqlStore,
-        cgts::LegalGate<cgts::legal_storage::LibsqlStore, support::Authority>,
-        crate::adapters::SharedRulebook<crbk::LibsqlStore>,
-        cplc::LibsqlStore,
-        csgn::LibsqlStore,
-    >,
+    engine: Engine,
     db: crlt::Db,
     _directory: tempfile::TempDir,
 }
