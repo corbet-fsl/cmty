@@ -1,0 +1,4 @@
+# The coverage-instrumented integration tests build very large async frames (real owners, real
+# proofs); the default 2 MiB stack of a test or runtime thread overflows under instrumentation.
+[env]
+RUST_MIN_STACK = "33554432"
