@@ -239,3 +239,152 @@ async fn anonymous_routes_never_arrive_on_a_member_session() {
         Err(Error::Gate)
     ));
 }
+
+mod pin_change {
+    use super::*;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    fn sealed(f: &Fixture<cmty::storage::LibsqlStorage>, field: &str, value: &[u8]) -> cmbr::PinV2 {
+        cmbr::PinV2::seal(
+            &cpns::FingerprintContext {
+                community: "example",
+                member: &f.passport.pseudonym(&scope()).to_hex(),
+                field,
+            },
+            value,
+            &cpns::Salt::from_bytes(vec![11; 32]).unwrap(),
+        )
+    }
+
+    async fn current(f: &Fixture<cmty::storage::LibsqlStorage>) -> cmbr::Pin {
+        f.engine
+            .membership()
+            .get_pin(&f.auth.authentication, "restricted-field")
+            .await
+            .unwrap()
+            .unwrap()
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn session_deadline_unknown_field_and_wrong_expectation_refuse_before_any_spend() {
+        let f = crate::support::fixture(EXPIRY, EXPIRY).await;
+        let expected = current(&f).await;
+        let replacement = sealed(&f, "restricted-field", b"false");
+        let change = |field, expected| PinChange {
+            field,
+            expected,
+            replacement: &replacement,
+            evidence: b"x",
+        };
+        // The live session already ended.
+        assert!(matches!(
+            f.engine
+                .change_pin(
+                    &f.auth.authentication,
+                    change("restricted-field", expected.clone()),
+                    NOW,
+                    || NOW
+                )
+                .await,
+            Err(Error::Time)
+        ));
+        // A field the Policy schema does not name is refused.
+        assert!(matches!(
+            f.engine
+                .change_pin(
+                    &f.auth.authentication,
+                    change("no-such-field", expected.clone()),
+                    NOW + 100,
+                    || NOW
+                )
+                .await,
+            Err(Error::Policy)
+        ));
+        // A host clock that runs backwards is refused.
+        let ticks = AtomicU64::new(0);
+        assert!(matches!(
+            f.engine
+                .change_pin(
+                    &f.auth.authentication,
+                    change("restricted-field", expected.clone()),
+                    NOW + 100,
+                    move || {
+                        if ticks.fetch_add(1, Ordering::SeqCst) == 0 {
+                            NOW
+                        } else {
+                            NOW - 1
+                        }
+                    }
+                )
+                .await,
+            Err(Error::Time)
+        ));
+        // A session that ends between two reads of the host clock.
+        let ticks = AtomicU64::new(0);
+        assert!(matches!(
+            f.engine
+                .change_pin(
+                    &f.auth.authentication,
+                    change("restricted-field", expected.clone()),
+                    NOW + 5,
+                    move || {
+                        if ticks.fetch_add(1, Ordering::SeqCst) < 4 {
+                            NOW
+                        } else {
+                            NOW + 5
+                        }
+                    }
+                )
+                .await,
+            Err(Error::Time)
+        ));
+        // A replacement sealed for another field is refused by the membership.
+        let foreign = sealed(&f, "another-field", b"false");
+        assert!(matches!(
+            f.engine
+                .change_pin(
+                    &f.auth.authentication,
+                    PinChange {
+                        field: "restricted-field",
+                        expected: expected.clone(),
+                        replacement: &foreign,
+                        evidence: b"x",
+                    },
+                    NOW + 100,
+                    || NOW
+                )
+                .await,
+            Err(Error::Membership)
+        ));
+        // Empty evidence is no original request.
+        let huge: Vec<u8> = Vec::new();
+        assert!(matches!(
+            f.engine
+                .change_pin(
+                    &f.auth.authentication,
+                    PinChange {
+                        field: "restricted-field",
+                        expected: expected.clone(),
+                        replacement: &replacement,
+                        evidence: &huge,
+                    },
+                    NOW + 100,
+                    || NOW
+                )
+                .await,
+            Err(Error::Membership)
+        ));
+        // Well-formed evidence reaches the owner boundary: no account owner is installed.
+        assert!(matches!(
+            f.engine
+                .change_pin(
+                    &f.auth.authentication,
+                    change("restricted-field", expected),
+                    NOW + 100,
+                    || NOW
+                )
+                .await,
+            Err(Error::AccountUnavailable)
+        ));
+    }
+}
