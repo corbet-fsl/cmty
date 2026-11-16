@@ -84,6 +84,8 @@ where
                 period_seconds: period.period_seconds,
                 version,
                 floor,
+                // Not a host Balance publication the slot builder repeats (L20261114e).
+                remembered: None,
             },
             config.clone(),
             quota_key.into(),

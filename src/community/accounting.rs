@@ -250,6 +250,7 @@ where
                 period_seconds: period.period_seconds,
                 version,
                 floor,
+                remembered: Some(kind),
             },
             (publication, material),
             &clock,
@@ -290,6 +291,9 @@ enum PublicationKind {
     Record,
     Material,
 }
+
+mod balance_memory;
+pub(super) use balance_memory::BalanceMemory;
 
 fn host_time(clock: &impl Fn() -> u64, floor: &mut u64) -> Result<u64> {
     let now = clock();

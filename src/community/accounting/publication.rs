@@ -8,6 +8,9 @@ pub(super) struct PublicationState<R: crbk::Storage, P: cplc::Storage, K: csgn::
     pub(super) period_seconds: u64,
     pub(super) version: cplc::cbcn::document::Version,
     pub(super) floor: u64,
+    /// The host publication the slot builder repeats after a revocation; `None` for one it
+    /// does not repeat (the settlement reconciliation). Either one, completed, is current.
+    pub(super) remembered: Option<super::PublicationKind>,
 }
 
 impl<S, M, L, C, G, A, R, P, K> Community<S, M, L, C, G, A, R, P, K>
@@ -41,6 +44,7 @@ where
             period_seconds,
             version,
             mut floor,
+            remembered,
         } = state;
         let (publication, material) = native;
         async {
@@ -121,6 +125,8 @@ where
             if host_time(clock, &mut floor)? >= deadline {
                 return Err(Error::Reconcile);
             }
+            // Still under the held Policy owner, so no revocation flush interleaves.
+            self.balance_published(&period_key, remembered);
             Ok((publication, feed))
         }
         .await

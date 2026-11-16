@@ -116,6 +116,7 @@ async fn held(world: &World) -> Held {
             period_seconds: period.period_seconds,
             version,
             floor: NOW,
+            remembered: None,
         },
         config,
         QUOTA_KEY.into(),

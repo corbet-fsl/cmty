@@ -113,6 +113,8 @@ pub struct Community<S: Storage, M, L, C, G, A, R, P, K> {
     gates: cgts::Gatekeeper<G, A>,
     policy: std::sync::Arc<Mutex<cplc::Policy<R, P, K>>>,
     config: std::sync::RwLock<Config>,
+    /// The host's last Balance publication through this community (L20261114e, P2).
+    balance: std::sync::Mutex<accounting::BalanceMemory>,
 }
 
 impl<S, M, L, C, G, A, R, P, K> Community<S, M, L, C, G, A, R, P, K>
@@ -175,6 +177,7 @@ where
             gates: parts.gates,
             policy: std::sync::Arc::new(Mutex::new(parts.policy)),
             config: std::sync::RwLock::new(config),
+            balance: std::sync::Mutex::default(),
         })
     }
 
@@ -757,6 +760,8 @@ where
     /// advance before acknowledging each membership event. A crash may repeat
     /// the advance, never lose revocation or remove an existing revoked ID.
     /// Call after passkey revocation/maintenance; `begin` also drains this outbox.
+    /// The advance invalidates the Balance publication; the next slot build repeats
+    /// the host's last one through this community (L20261114e).
     pub async fn flush_revocations(&self, now: u64) -> Result<usize> {
         check_time(now)?;
         let mut policy = self.policy.lock().await;
@@ -779,6 +784,8 @@ where
                 .set_revocations(revocations)
                 .await
                 .map_err(policy_error)?;
+            // The epoch advance invalidated the Balance publication (L20261114e, P2).
+            self.balance_revoked();
             policy
                 .publish(cplc::SnapshotKind::Settings, now)
                 .await

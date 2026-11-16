@@ -76,7 +76,10 @@ revocations, then acknowledges the observed generations. Signing/publication
 failure leaves events pending. A crash may repeat the conservative epoch bump;
 it cannot acknowledge an unpublished revocation. `begin` also drains a bounded
 batch. The service must call/drain this relay after membership maintenance or
-revocation and distribute the new epoch to consumers. Outbox entries fence new
+revocation and distribute the new epoch to consumers. The advance invalidates the
+Balance publication: the next roster slot build repeats the host's last Balance
+publication through this community once per such advance, so slots are not refused
+until the host's own maintenance republishes it. Outbox entries fence new
 issuance until acknowledged. An offline consumer needs fresh epoch/revocation
 metadata; cryptographic verification alone cannot recall a previously issued
 credential. Already valid credentials remain bounded by their signed expiry.

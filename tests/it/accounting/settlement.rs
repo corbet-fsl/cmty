@@ -391,3 +391,226 @@ async fn scheduled_boundary_crossed_inside_daily_owner_reads_refuses_commit() {
 mod gaps;
 #[path = "settlement/rows.rs"]
 mod rows;
+
+/// One registered member of the host at AT (its passkey row is what a revocation event names).
+/// The fixture's passport issuer is derived again from the same seed and key id.
+async fn registered_member(f: &Fixture) -> String {
+    let mut rng = cpsd::rand::rngs::StdRng::seed_from_u64(42);
+    let gate = cpsd::GateId::new("global-test").unwrap();
+    let issuer = cpsd::IssuerKey::generate(
+        &mut rng,
+        cpsd::KeyId::new("original-host-fixture").unwrap(),
+        vec![gate.clone()],
+    )
+    .unwrap();
+    let secret = cpsd::HolderSecret::generate(&mut rng);
+    let store = cpsd::MemoryStore::new(cpsd::CommunityId::new("issuer").unwrap(), 10).unwrap();
+    let issuance = cpsd::AuthenticatedIssuance::new([1; 32], [2; 32]);
+    let challenge =
+        cpsd::issuance_challenge(&mut rng, &store, issuer.public_key(), &issuance, AT + 60)
+            .await
+            .unwrap();
+    let (request, pending) =
+        cpsd::request_issue(&mut rng, &secret, issuer.public_key(), &challenge).unwrap();
+    let blind = cpsd::issue_blind_once(
+        &mut rng,
+        &store,
+        &issuer,
+        &issuance,
+        &request,
+        &challenge,
+        &cpsd::PassportAttributes::new(BASE + 86_400, 7).with_gate(gate, BASE + 86_400),
+        AT,
+    )
+    .await
+    .unwrap();
+    let passport = pending.finish(&blind).unwrap();
+    let challenge = f.host.begin(&mut rng, AT).await.unwrap();
+    let origin = cpsd::AuthenticatedCommunity::from_authenticated_origin(
+        f.host.community().clone(),
+        f.host.snapshot(AT).await.unwrap().signing_keys,
+    );
+    let presentation = passport
+        .present(&mut rng, &origin, challenge.signed_request(), AT)
+        .unwrap();
+    let verified = f
+        .host
+        .verify(&mut rng, &challenge, &presentation, AT)
+        .await
+        .unwrap();
+    let subject = verified.member_id().to_owned();
+    let (request, pending) = f
+        .host
+        .begin_registration(verified, ckyh::Uuid::from_u128(1), AT)
+        .await
+        .unwrap();
+    let mut token = support::SoftwareToken::new(true).unwrap().0;
+    let mut options = request.public_key;
+    options
+        .authenticator_selection
+        .as_mut()
+        .unwrap()
+        .require_resident_key = false;
+    let registered = token
+        .perform_register(ckyh::Url::parse(support::ORIGIN).unwrap(), options, 300_000)
+        .unwrap();
+    f.host
+        .membership()
+        .finish_registration(pending, registered.into())
+        .await
+        .unwrap();
+    subject
+}
+
+fn live(clock: &Clock) -> impl Fn() -> u64 + Send + Sync + 'static {
+    let clock = clock.clone();
+    move || clbs::Clock::now(&clock).unwrap() as u64
+}
+
+/// Whether the community's Balance publication is current at AT under the current epoch.
+async fn balance_current(f: &Fixture) -> bool {
+    let policy = f.host.policy().lock().await;
+    let epoch = policy.epoch(AT).await.unwrap();
+    let Ok(Some(bytes)) = policy.balance_publication(AT).await else {
+        return false;
+    };
+    let signed = policy
+        .key_ring()
+        .unwrap()
+        .verify(&bytes, csgn::Kind::SettingsSnapshot, AT)
+        .unwrap();
+    let material: cplc::PublicVerifierMaterial = serde_json::from_slice(signed.payload()).unwrap();
+    material.policy_epoch == epoch
+}
+
+/// L20261114e (P2): a revocation advances the community policy epoch, which invalidates the
+/// Balance publication. The slot build that flushes it republishes the host's last Balance
+/// publication at once, so the current enrollment expectations are answered. This fixture has
+/// no common roster publisher, so the build then stops at it (Reconcile) instead of at Policy;
+/// the Balance being current afterwards shows that the repeat itself succeeded.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_revocation_republishes_the_hosts_last_balance_before_the_next_slot() {
+    use cmbr::Storage as _;
+    let f = fixture().await;
+    let shutdown = f.host.account_shutdown().unwrap();
+    let member = registered_member(&f).await;
+    f.host
+        .publish_account_material(PERIOD_KEY, live(&f.clock))
+        .await
+        .unwrap();
+    assert!(balance_current(&f).await);
+    let epoch = f.host.policy().lock().await.epoch(AT).await.unwrap();
+    cmbr::LibsqlStorage::new(&f._db, REALM)
+        .unwrap()
+        .signal_revocation(&member)
+        .await
+        .unwrap();
+    let built = f.host.publish_account_checkpoint(live(&f.clock)).await;
+    assert!(matches!(built, Err(Error::Reconcile)), "{:?}", built.err());
+    assert!(f.host.policy().lock().await.epoch(AT).await.unwrap() > epoch);
+    assert!(balance_current(&f).await);
+    shutdown.shutdown().await.unwrap();
+}
+
+/// L20261114e (P2): the revocation was flushed by another caller first (cvld flushes right after
+/// a device removal, before any slot build). The next slot build still republishes.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_revocation_flushed_elsewhere_still_republishes_the_balance_before_the_next_slot() {
+    use cmbr::Storage as _;
+    let f = fixture().await;
+    let shutdown = f.host.account_shutdown().unwrap();
+    let member = registered_member(&f).await;
+    f.host
+        .publish_account_material(PERIOD_KEY, live(&f.clock))
+        .await
+        .unwrap();
+    cmbr::LibsqlStorage::new(&f._db, REALM)
+        .unwrap()
+        .signal_revocation(&member)
+        .await
+        .unwrap();
+    assert_eq!(f.host.flush_revocations(AT).await.unwrap(), 1);
+    assert!(!balance_current(&f).await);
+    let built = f.host.publish_account_checkpoint(live(&f.clock)).await;
+    assert!(matches!(built, Err(Error::Reconcile)), "{:?}", built.err());
+    assert!(balance_current(&f).await);
+    shutdown.shutdown().await.unwrap();
+}
+
+/// P2 stays inside L20261114e: a revocation without an earlier host publication through the
+/// community (here the Balance came from the settlement reconciliation) has nothing to repeat,
+/// so the slot build refuses as before, with Policy, until the host republishes.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_revocation_without_a_host_publication_through_the_community_is_not_republished() {
+    use cmbr::Storage as _;
+    let f = fixture().await;
+    let shutdown = f.host.account_shutdown().unwrap();
+    let member = registered_member(&f).await;
+    let (config, settlement) = issuer();
+    f.host
+        .reconcile_account_settlement(
+            PERIOD_KEY,
+            QUOTA_KEY,
+            config,
+            settlement,
+            "host-incarnation".into(),
+            clock(f.clock.clone()),
+        )
+        .await
+        .unwrap();
+    assert!(balance_current(&f).await);
+    cmbr::LibsqlStorage::new(&f._db, REALM)
+        .unwrap()
+        .signal_revocation(&member)
+        .await
+        .unwrap();
+    let built = f.host.publish_account_checkpoint(live(&f.clock)).await;
+    assert!(matches!(built, Err(Error::Policy)), "{:?}", built.err());
+    assert!(!balance_current(&f).await);
+    shutdown.shutdown().await.unwrap();
+}
+
+/// P2 stays inside L20261114e: an epoch advance that is not a revocation is not republished by
+/// the slot build (host maintenance does that); the build refuses as before, with Policy.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_epoch_advance_that_is_not_a_revocation_is_not_republished_by_the_slot_build() {
+    let f = fixture().await;
+    let shutdown = f.host.account_shutdown().unwrap();
+    f.host
+        .publish_account_material(PERIOD_KEY, live(&f.clock))
+        .await
+        .unwrap();
+    assert!(balance_current(&f).await);
+    f.host.policy().lock().await.bump_epoch().await.unwrap();
+    let built = f.host.publish_account_checkpoint(live(&f.clock)).await;
+    assert!(matches!(built, Err(Error::Policy)), "{:?}", built.err());
+    assert!(!balance_current(&f).await);
+    shutdown.shutdown().await.unwrap();
+}
+
+/// L20261114e (P2): the repeat runs once per revocation advance. When it cannot publish (here the
+/// native owner is already shut down, so the publication is fenced: Reconcile), that is the
+/// build's error; the next build does not repeat it and refuses as before, with Policy, until
+/// the host republishes.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_failed_repeat_is_that_builds_error_and_the_next_build_refuses_as_before() {
+    use cmbr::Storage as _;
+    let f = fixture().await;
+    let shutdown = f.host.account_shutdown().unwrap();
+    let member = registered_member(&f).await;
+    f.host
+        .publish_account_material(PERIOD_KEY, live(&f.clock))
+        .await
+        .unwrap();
+    cmbr::LibsqlStorage::new(&f._db, REALM)
+        .unwrap()
+        .signal_revocation(&member)
+        .await
+        .unwrap();
+    shutdown.shutdown().await.unwrap();
+    let built = f.host.publish_account_checkpoint(live(&f.clock)).await;
+    assert!(matches!(built, Err(Error::Reconcile)), "{:?}", built.err());
+    assert!(!balance_current(&f).await);
+    let built = f.host.publish_account_checkpoint(live(&f.clock)).await;
+    assert!(matches!(built, Err(Error::Policy)), "{:?}", built.err());
+}

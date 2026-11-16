@@ -220,6 +220,12 @@ where
         let mut observed = 0;
         let now = host_time(&clock, &mut observed)?;
         self.flush_revocations(now).await?;
+        // A revocation advanced the policy epoch after the host's last Balance publication
+        // through this community: repeat that publication once, now, so this slot (and the
+        // next ones) is not refused until the host's maintenance republishes (L20261114e).
+        if let Some((period_key, kind)) = self.balance_due() {
+            Box::pin(self.publish_account(&period_key, &clock, kind)).await?;
+        }
         host_time(&clock, &mut observed)?;
         let policy = self.policy.clone().lock_owned().await;
         let now = host_time(&clock, &mut observed)?;
