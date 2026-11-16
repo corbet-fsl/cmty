@@ -292,3 +292,30 @@ async fn a_grant_that_outlives_a_scheduled_policy_revision_is_not_prepared() {
         .await
         .unwrap();
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_device_withdrawn_from_the_registry_inside_the_decision_never_commits() {
+    // The device rows are removed by an independent writer (not the member queue, which the
+    // decision holds) after preparation and before the owner reads.
+    let withdraw = |f: &Fixture<cmty::storage::LibsqlStorage>, handle: Handle| {
+        let db = f.db.community("example").unwrap();
+        session(
+            move |n, _| {
+                if n == 2 {
+                    let db = db.clone();
+                    run(&handle, async move {
+                        db.execute("DELETE FROM cmbr_device_keys", ())
+                            .await
+                            .unwrap();
+                        db.execute("DELETE FROM cvld_device_registry", ())
+                            .await
+                            .unwrap();
+                    });
+                }
+                Ok(())
+            },
+            |_| EXPIRY,
+        )
+    };
+    assert!(matches!(enroll(withdraw).await, Err(Error::Reconcile)));
+}
