@@ -4,6 +4,10 @@
 //! routing and authenticated policy/key distribution. See `docs/CONTRACT.md`.
 #![forbid(unsafe_code)]
 
+// The shared integration fixtures are compiled into library tests under the crate name they use.
+#[cfg(test)]
+extern crate self as cmty;
+
 pub mod adapters;
 mod community;
 pub mod storage;

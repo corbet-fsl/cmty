@@ -315,3 +315,6 @@ where
         passport_policy_digest: data_encoding::BASE64URL_NOPAD.encode(&snapshot.passport.digest()),
     })
 }
+
+#[cfg(test)]
+mod tests;
