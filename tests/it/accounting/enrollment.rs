@@ -230,7 +230,7 @@ async fn wrong_current_expectations_cannot_enroll_or_publish() {
         f.engine
             .enroll_account(auth.clone(), changed, NOW, session.clone())
             .await,
-        Err(Error::Reconcile)
+        Err(Error::Gate)
     ));
     // Both failed intakes left the original roster empty; no empty publication
     // or root is manufactured by the real publisher.

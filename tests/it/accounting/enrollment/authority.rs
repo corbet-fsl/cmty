@@ -101,12 +101,12 @@ async fn the_live_session_commits_and_every_session_refusal_inside_the_decision_
     // Call 1 is the preparation check; 2 and 3 are the first and last reads of the decision.
     for call in [2, 3] {
         let result = enroll(failing(call)).await;
-        assert!(matches!(result, Err(Error::Reconcile)), "call {call}");
+        assert!(matches!(result, Err(Error::Gate)), "call {call}");
     }
     // The session's exclusive expiry reaches the decision second.
     let ended =
         |_: &Fixture<_>, _: Handle| session(|_, _| Ok(()), |n| if n == 2 { NOW } else { EXPIRY });
-    assert!(matches!(enroll(ended).await, Err(Error::Reconcile)));
+    assert!(matches!(enroll(ended).await, Err(Error::Gate)));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -134,7 +134,7 @@ async fn a_member_who_loses_standing_inside_the_decision_never_commits() {
             |_| EXPIRY,
         )
     };
-    assert!(matches!(enroll(ban).await, Err(Error::Reconcile)));
+    assert!(matches!(enroll(ban).await, Err(Error::Gate)));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -317,5 +317,5 @@ async fn a_device_withdrawn_from_the_registry_inside_the_decision_never_commits(
             |_| EXPIRY,
         )
     };
-    assert!(matches!(enroll(withdraw).await, Err(Error::Reconcile)));
+    assert!(matches!(enroll(withdraw).await, Err(Error::Gate)));
 }

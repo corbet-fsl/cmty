@@ -319,8 +319,18 @@ fn host_error(error: cgts::Error) -> Error {
     }
 }
 
+/// An enrollment's failure. The ledger verifies the delegation, its window and an
+/// already bound member's earlier content before its transaction writes anything,
+/// so those refusals are certain; any other failure may hide a committed binding.
 fn enroll_error(error: cgts::Error) -> Error {
-    host_error(error)
+    match error {
+        cgts::Error::Disabled => Error::AccountUnavailable,
+        cgts::Error::Account(cgts::cblc::Error::Expired) => Error::AccountExpired,
+        cgts::Error::Account(cgts::cblc::Error::Admission | cgts::cblc::Error::Replay) => {
+            Error::Gate
+        }
+        _ => Error::Reconcile,
+    }
 }
 
 #[cfg(test)]
