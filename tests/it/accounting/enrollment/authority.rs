@@ -110,6 +110,19 @@ async fn the_live_session_commits_and_every_session_refusal_inside_the_decision_
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_session_that_could_not_be_checked_inside_the_decision_is_reconciled() {
+    // The host could not check the session (its own storage failed): that is no refusal.
+    // Nothing committed, and the outcome stays to be reconciled, never refused.
+    let unchecked = |_: &Fixture<cmty::storage::LibsqlStorage>, _: Handle| {
+        session(
+            |n, _| if n == 2 { Err(Error::Storage) } else { Ok(()) },
+            |_| EXPIRY,
+        )
+    };
+    assert!(matches!(enroll(unchecked).await, Err(Error::Reconcile)));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_member_who_loses_standing_inside_the_decision_never_commits() {
     // A legal order recorded after preparation, before the owner reads.
     let ban = |f: &Fixture<cmty::storage::LibsqlStorage>, handle: Handle| {

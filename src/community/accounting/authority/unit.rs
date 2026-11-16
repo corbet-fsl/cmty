@@ -149,3 +149,36 @@ async fn a_device_removed_from_the_registry_refuses_the_check_with_an_admission_
         Err(cgts::cblc::Error::Admission)
     ));
 }
+
+#[test]
+fn an_owner_read_that_could_not_be_made_is_storage_and_every_refusal_stays_a_refusal() {
+    // Transient: the owner could not be checked ("could not check").
+    assert_eq!(policy_fault(cplc::Error::Storage), Error::Storage);
+    for transient in [cmbr::Error::Unavailable, cmbr::Error::Busy] {
+        assert_eq!(member_fault(transient), Error::Storage);
+    }
+    // Definite: the owner answered and refused, or its state is not what it must be.
+    for refused in [
+        cplc::Error::Conflict,
+        cplc::Error::Missing,
+        cplc::Error::Corrupt,
+    ] {
+        assert_eq!(policy_fault(refused), Error::Policy);
+    }
+    for refused in [cmbr::Error::Transition, cmbr::Error::Restricted] {
+        assert_eq!(member_fault(refused), Error::Membership);
+    }
+    assert_eq!(member_fault(cmbr::Error::Identity), Error::Scope);
+    // cblc sees a read that could not be made as storage (an unknown outcome),
+    // and every other failure of the decision as a refusal.
+    assert!(matches!(
+        decision_error(Error::Storage),
+        cgts::cblc::Error::Storage
+    ));
+    for refused in [Error::Policy, Error::Membership, Error::Scope, Error::Time] {
+        assert!(matches!(
+            decision_error(refused),
+            cgts::cblc::Error::Admission
+        ));
+    }
+}

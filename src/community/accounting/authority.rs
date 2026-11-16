@@ -10,8 +10,8 @@ use std::sync::{Arc, Mutex};
 pub trait AccountSession: Send + Sync {
     /// Original exclusive expiry; cancellation cannot renew it.
     fn valid_until(&self) -> u64;
-    /// Refuse an invalidated/replaced session, clock change or expiry. The
-    /// actual host clock must still equal the native owner's observed second.
+    /// Refuse an invalidated/replaced session, clock change or expiry; the actual host clock
+    /// must equal the owner's observed second. A host that could not check returns Storage.
     fn check(&self, observed: u64) -> Result<()>;
 }
 
@@ -99,7 +99,7 @@ where
                     .policy
                     .settings(observed)
                     .await
-                    .map_err(policy_error)?;
+                    .map_err(policy_fault)?;
                 if rules.community != state.snapshot.rules.community
                     || rules.revision != state.snapshot.rules.revision
                     || rules.policy_epoch != state.snapshot.rules.policy_epoch
@@ -108,11 +108,11 @@ where
                         state
                             .policy
                             .schema()
-                            .map_err(policy_error)?
+                            .map_err(policy_fault)?
                             .ok_or(Error::Policy)?
                             .version,
                     ) != state.snapshot.schema_version
-                    || state.policy.key_ring().map_err(policy_error)?.to_cbor()
+                    || state.policy.key_ring().map_err(policy_fault)?.to_cbor()
                         != state.snapshot.signing_keys.to_cbor()
                 {
                     return Err(Error::Policy);
@@ -126,7 +126,7 @@ where
                         observed,
                     )
                     .await
-                    .map_err(member_error)?;
+                    .map_err(member_fault)?;
                 let grant = &state.grant;
                 let device = data_encoding::BASE64URL_NOPAD
                     .decode(grant.chat_public_key.as_bytes())
@@ -161,7 +161,7 @@ where
                 self.session.check(observed)?;
                 Ok(())
             })
-            .map_err(|_| cgts::cblc::Error::Admission)?;
+            .map_err(decision_error)?;
         state.observed = observed;
         state.valid = true;
         Ok(())
@@ -291,9 +291,9 @@ where
     let bytes = policy
         .balance_publication(now)
         .await
-        .map_err(policy_error)?
+        .map_err(policy_fault)?
         .ok_or(Error::AccountUnavailable)?;
-    let ring = policy.key_ring().map_err(policy_error)?;
+    let ring = policy.key_ring().map_err(policy_fault)?;
     let signed = ring
         .verify(&bytes, csgn::Kind::SettingsSnapshot, now)
         .map_err(policy_error)?;
@@ -314,6 +314,22 @@ where
         policy_epoch: snapshot.rules.policy_epoch,
         passport_policy_digest: data_encoding::BASE64URL_NOPAD.encode(&snapshot.passport.digest()),
     })
+}
+
+/// A Policy owner read inside the commit decision or `current_enrollment`: every
+/// failure is a Policy refusal.
+fn policy_fault(_: cplc::Error) -> Error {
+    Error::Policy
+}
+
+/// A member owner read inside the commit decision: [`member_error`]'s classes.
+fn member_fault(error: cmbr::Error) -> Error {
+    member_error(error)
+}
+
+/// The commit decision's failure as cblc sees it: every failure refuses.
+fn decision_error(_: Error) -> cgts::cblc::Error {
+    cgts::cblc::Error::Admission
 }
 
 #[cfg(test)]
