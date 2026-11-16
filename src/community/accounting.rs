@@ -319,9 +319,49 @@ fn host_error(error: cgts::Error) -> Error {
     }
 }
 
+fn enroll_error(error: cgts::Error) -> Error {
+    host_error(error)
+}
+
 #[cfg(test)]
 mod account_error_tests {
     use super::*;
+
+    #[test]
+    fn an_enrollment_refused_before_any_write_is_certain() {
+        // A delegation that fails verification, and different content for a bound
+        // member, are refused before the ledger writes anything.
+        for refused in [cgts::cblc::Error::Admission, cgts::cblc::Error::Replay] {
+            assert_eq!(enroll_error(cgts::Error::Account(refused)), Error::Gate);
+        }
+        assert_eq!(
+            enroll_error(cgts::Error::Account(cgts::cblc::Error::Expired)),
+            Error::AccountExpired
+        );
+        assert_eq!(
+            enroll_error(cgts::Error::Disabled),
+            Error::AccountUnavailable
+        );
+        // Everything else may hide a committed binding.
+        for uncertain in [
+            cgts::Error::Storage,
+            cgts::Error::Account(cgts::cblc::Error::Storage),
+            cgts::Error::Refused,
+        ] {
+            assert_eq!(enroll_error(uncertain), Error::Reconcile);
+        }
+    }
+
+    #[test]
+    fn a_host_failure_is_uncertain_unless_the_service_is_absent() {
+        assert_eq!(host_error(cgts::Error::Disabled), Error::AccountUnavailable);
+        for uncertain in [
+            cgts::Error::Storage,
+            cgts::Error::Account(cgts::cblc::Error::Admission),
+        ] {
+            assert_eq!(host_error(uncertain), Error::Reconcile);
+        }
+    }
 
     #[test]
     fn only_a_ledger_expiry_is_a_certain_refusal() {

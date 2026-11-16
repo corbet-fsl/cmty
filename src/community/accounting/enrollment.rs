@@ -86,7 +86,7 @@ where
                 prepared.authority,
             )
             .await
-            .map_err(host_error)
+            .map_err(enroll_error)
     }
 
     /// Freeze, install and acknowledge the original common roster on the SAME
