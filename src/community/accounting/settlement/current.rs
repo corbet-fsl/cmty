@@ -168,4 +168,4 @@ impl<R: crbk::Storage, P: cplc::Storage, K: csgn::Store> Current<R, P, K> {
 }
 
 #[cfg(test)]
-mod tests;
+mod unit;

@@ -1,6 +1,6 @@
 //! The publisher's `CommitAuthority` contract, driven directly on one captured authority with
 //! the real owners. (Not production source: `tests.rs` is outside the measured set.)
-#[path = "../testkit/tests.rs"]
+#[path = "../testkit/kit.rs"]
 #[allow(clippy::duplicate_mod)]
 mod kit;
 

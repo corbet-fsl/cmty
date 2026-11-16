@@ -360,4 +360,4 @@ fn same_expectation(a: &cgts::EnrollmentExpected, b: &cgts::EnrollmentExpected) 
 }
 
 #[cfg(test)]
-mod tests;
+mod unit;
