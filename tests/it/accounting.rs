@@ -124,6 +124,11 @@ fn original_signed_v1_material_cannot_fill_required_admission_digest() {
 }
 
 async fn publish_original_balance(f: &Fixture<cmty::storage::LibsqlStorage>) -> AdmissionTrust {
+    publish_balance_at(f, NOW).await
+}
+
+/// Publish the fixture Balance material at `at` under the then current policy epoch and revision.
+async fn publish_balance_at(f: &Fixture<cmty::storage::LibsqlStorage>, at: u64) -> AdmissionTrust {
     let mut policy = f.engine.policy().lock().await;
     let fixture: serde_json::Value =
         serde_json::from_slice(include_bytes!("fixtures/balance-material-v2.json")).unwrap();
@@ -136,7 +141,7 @@ async fn publish_original_balance(f: &Fixture<cmty::storage::LibsqlStorage>) -> 
         .account
         .digest(&Sha256::digest(b"example").into())
         .unwrap();
-    let version = policy.balance_version(NOW).await.unwrap();
+    let version = policy.balance_version(at).await.unwrap();
     material.revision = version.revision;
     material.policy_epoch = version.epoch;
     let trust = AdmissionTrust {
@@ -145,7 +150,7 @@ async fn publish_original_balance(f: &Fixture<cmty::storage::LibsqlStorage>) -> 
         policy_digest: B64.encode(&[3; 32]),
         policy_keys: policy.key_ring().unwrap().clone(),
     };
-    policy.publish_balance(material, NOW).await.unwrap();
+    policy.publish_balance(material, at).await.unwrap();
     trust
 }
 

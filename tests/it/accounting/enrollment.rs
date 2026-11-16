@@ -474,3 +474,235 @@ async fn an_unreadable_member_registry_refuses_the_next_slot() {
         .await
         .unwrap();
 }
+
+// L20261114e: one device revocation must not stop the roster. These are FLOW tests of the
+// decided behaviour with one member; they also pass without the fix (with one member an older
+// row and an empty roster refuse alike, and the host republish is modelled here). The red
+// evidence of P1 is cblc's two-member slot test, that of P2 the `accounting::settlement` tests.
+// The host's Balance republish after the epoch advance (cvld maintenance, or P2 at the next
+// slot build) is modelled by publishing the fixture material again: this fixture's native
+// owner holds no extension material, so it cannot publish its own.
+
+/// Device key `removed` of the member leaves its lineage (`kept` remain): exactly the storage
+/// steps of cmbr `revoke_device_key` (signal the revocation, then rebind the remaining keys).
+/// Then the host flushes the revocation (cvld does so right after the removal), which advances
+/// the community policy epoch, and republishes its Balance under the new epoch.
+async fn remove_device(
+    f: &Fixture<cmty::storage::LibsqlStorage>,
+    pseudonym: &str,
+    kept: &[[u8; 32]],
+    removed: [u8; 32],
+    at: u64,
+) {
+    use cmbr::Storage as _;
+    let registry = cmbr::LibsqlStorage::new(&f.db, "example").unwrap();
+    let mut before = kept.to_vec();
+    before.push(removed);
+    registry
+        .set_device_keys(pseudonym, f.credential_id.as_ref(), &before)
+        .await
+        .unwrap();
+    registry.signal_revocation(pseudonym).await.unwrap();
+    registry
+        .set_device_keys(pseudonym, f.credential_id.as_ref(), kept)
+        .await
+        .unwrap();
+    let epoch = f.engine.policy().lock().await.epoch(at).await.unwrap();
+    assert_eq!(f.engine.flush_revocations(at).await.unwrap(), 1);
+    assert!(f.engine.policy().lock().await.epoch(at).await.unwrap() > epoch);
+    publish_balance_at(f, at).await;
+}
+
+/// A second device of the member (not the one its delegation names; a lost phone).
+fn other_device() -> [u8; 32] {
+    SigningKey::from_bytes(&[14; 32]).verifying_key().to_bytes()
+}
+
+/// A fresh admission of the member's device at `at`, under the current policy epoch.
+async fn admit_at(
+    f: &mut Fixture<cmty::storage::LibsqlStorage>,
+    device: [u8; 32],
+    at: u64,
+) -> cmty::Result<Outcome> {
+    f.clock
+        .0
+        .store(at as i64, std::sync::atomic::Ordering::SeqCst);
+    let (challenge, proof) = f.proof().await;
+    f.engine
+        .finish_account_with(
+            &mut f.rng,
+            &challenge,
+            &proof,
+            AccountAdmission {
+                membership: Admission {
+                    authentication: &f.auth.authentication,
+                    session: &f.session,
+                    creation: None,
+                    devices: &DEVICES,
+                    lease: crgs::YearMonth::new(2027, 9).unwrap(),
+                },
+                device,
+            },
+            at,
+            async |_, _| Ok(Vec::new()),
+        )
+        .await
+}
+
+/// The member's device re-signs at `at` under a fresh admission and enrolls the delegation.
+async fn re_sign(f: &mut Fixture<cmty::storage::LibsqlStorage>, at: u64) -> EnrollmentEntry {
+    let Outcome::Issued(issued) = admit_at(f, DEVICES[0], at).await.unwrap() else {
+        panic!("a fresh admission under the current epoch")
+    };
+    let mut value = delegation(issued.account.unwrap());
+    // Signed now: the registry replaces a member's row only by a strictly later delegation.
+    value.authorization.issued_at = at;
+    value.authorization.signature = B64.encode(
+        &SigningKey::from_bytes(&[3; 32])
+            .sign(&device_authorization_bytes(&value.authorization).unwrap())
+            .to_bytes(),
+    );
+    value.issued_at = at;
+    value.signature = B64.encode(
+        &SigningKey::from_bytes(&[13; 32])
+            .sign(&value.signing_bytes().unwrap())
+            .to_bytes(),
+    );
+    f.engine
+        .enroll_account(
+            Arc::new(f.auth.authentication.clone()),
+            value,
+            at,
+            Arc::new(Session(f.clock.clone())),
+        )
+        .await
+        .unwrap()
+}
+
+fn publish_at(
+    f: &Fixture<cmty::storage::LibsqlStorage>,
+    at: u64,
+) -> impl std::future::Future<Output = Result<EnrollmentPublication>> + '_ {
+    f.clock
+        .0
+        .store(at as i64, std::sync::atomic::Ordering::SeqCst);
+    let read = f.clock.clone();
+    f.engine
+        .publish_account_checkpoint(move || clbs::Clock::now(&read).unwrap() as u64)
+}
+
+/// The member enrolls its first delegation at NOW, and the slot at NOW holds it.
+async fn enrolled_in_first_slot(
+    f: &Fixture<cmty::storage::LibsqlStorage>,
+    value: AccountingDelegation,
+) -> EnrollmentEntry {
+    let entry = f
+        .engine
+        .enroll_account(
+            Arc::new(f.auth.authentication.clone()),
+            value,
+            NOW,
+            Arc::new(Session(f.clock.clone())),
+        )
+        .await
+        .unwrap();
+    let first = publish_at(f, NOW).await.unwrap();
+    assert_eq!(first.delegations.len(), 1);
+    assert_eq!(first.delegations[0].entry, entry);
+    entry
+}
+
+/// L20261114e, replacing the red evidence of lane revslot (cmty@d5dea46, which expected the old
+/// row to stay in the next slot: the declined P4/P5 behaviour): the member removes ANOTHER
+/// device key, which advances the community policy epoch. The frozen slot keeps serving,
+/// the member's device re-signs under the new epoch, and the next slot holds the member through
+/// that delegation.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn revoking_another_device_keeps_the_member_after_its_re_sign() {
+    let (mut f, value) = member().await;
+    let pseudonym = value.admission.pseudonym.clone();
+    assert!(value.expires_at > NOW + 2_000);
+    let first = enrolled_in_first_slot(&f, value).await;
+    remove_device(&f, &pseudonym, &[DEVICES[0]], other_device(), NOW + 50).await;
+    let same = publish_at(&f, NOW + 100).await.unwrap();
+    assert_eq!(same.delegations.len(), 1);
+    assert_eq!(same.delegations[0].entry, first);
+    let resigned = re_sign(&mut f, NOW + 100).await;
+    assert_ne!(resigned, first);
+    let next = publish_at(&f, NOW + 1_000).await.unwrap();
+    assert_eq!(next.delegations.len(), 1);
+    assert_eq!(next.delegations[0].entry, resigned);
+    assert_eq!(
+        next.delegations[0].delegation.admission.policy_epoch,
+        f.engine
+            .policy()
+            .lock()
+            .await
+            .epoch(NOW + 1_000)
+            .await
+            .unwrap()
+    );
+    f.engine
+        .account_shutdown()
+        .unwrap()
+        .shutdown()
+        .await
+        .unwrap();
+}
+
+/// L20261114e: a member that was offline at the revocation is absent from the next slot (its
+/// delegation is from the older epoch), and back in that slot once its device re-signs.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_offline_members_older_epoch_delegation_is_left_out_until_it_re_signs() {
+    let (mut f, value) = member().await;
+    let pseudonym = value.admission.pseudonym.clone();
+    enrolled_in_first_slot(&f, value).await;
+    remove_device(&f, &pseudonym, &[DEVICES[0]], other_device(), NOW + 50).await;
+    // The only delegation is from the older epoch: no current member, so no roster.
+    assert!(matches!(
+        publish_at(&f, NOW + 1_000).await,
+        Err(Error::Reconcile)
+    ));
+    let resigned = re_sign(&mut f, NOW + 1_000).await;
+    let next = publish_at(&f, NOW + 1_000).await.unwrap();
+    assert_eq!(next.delegations.len(), 1);
+    assert_eq!(next.delegations[0].entry, resigned);
+    f.engine
+        .account_shutdown()
+        .unwrap()
+        .shutdown()
+        .await
+        .unwrap();
+}
+
+/// L20261114e: the revoked device's OWN delegation stays out of the next slot, and that device
+/// cannot re-sign: the registry no longer lists it, so no fresh admission names it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_revoked_devices_own_delegation_stays_out_and_it_cannot_re_sign() {
+    let (mut f, value) = member().await;
+    let pseudonym = value.admission.pseudonym.clone();
+    enrolled_in_first_slot(&f, value).await;
+    remove_device(&f, &pseudonym, &[other_device()], DEVICES[0], NOW + 50).await;
+    assert!(
+        !f.engine
+            .membership()
+            .device_is_current(&pseudonym, &DEVICES[0])
+            .await
+            .unwrap()
+    );
+    assert!(matches!(
+        publish_at(&f, NOW + 1_000).await,
+        Err(Error::Reconcile)
+    ));
+    assert!(admit_at(&mut f, DEVICES[0], NOW + 1_000).await.is_err());
+    assert!(matches!(
+        publish_at(&f, NOW + 1_000).await,
+        Err(Error::Reconcile)
+    ));
+    f.engine
+        .account_shutdown()
+        .unwrap()
+        .shutdown()
+        .await
+        .unwrap();
+}
