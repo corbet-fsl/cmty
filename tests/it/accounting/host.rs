@@ -388,3 +388,59 @@ mod pin_change {
         ));
     }
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn publication_refuses_a_policy_that_changed_while_it_was_prepared() {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    const KEY: &str = "record/window";
+    let f = crate::support::fixture(EXPIRY, EXPIRY).await;
+    let mut rules = f.rules.clone();
+    crbk::RecordEpochSettings::define(&mut rules, KEY).unwrap();
+    rules
+        .set_community(KEY, Some(serde_json::json!(100)))
+        .unwrap();
+    let mut policy = f.engine.policy().lock().await;
+    policy
+        .schedule_rules(
+            Some(1),
+            crbk::Change {
+                rulebook: rules.clone(),
+                announced_at: NOW as i64,
+                effective_at: (NOW + 1) as i64,
+                notice_seconds: 0,
+                policy_epoch: 2,
+            },
+        )
+        .await
+        .unwrap();
+    // A second revision that takes effect later, while the host prepares.
+    rules
+        .set_community(KEY, Some(serde_json::json!(200)))
+        .unwrap();
+    policy
+        .schedule_rules(
+            Some(2),
+            crbk::Change {
+                rulebook: rules,
+                announced_at: NOW as i64,
+                effective_at: (NOW + 50) as i64,
+                notice_seconds: 0,
+                policy_epoch: 3,
+            },
+        )
+        .await
+        .unwrap();
+    drop(policy);
+    let ticks = AtomicU64::new(0);
+    let crossing = move || {
+        if ticks.fetch_add(1, Ordering::SeqCst) < 5 {
+            NOW + 1
+        } else {
+            NOW + 60
+        }
+    };
+    assert!(matches!(
+        f.engine.publish_account_material(KEY, crossing).await,
+        Err(Error::Policy)
+    ));
+}

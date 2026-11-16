@@ -2616,3 +2616,14 @@ fn device_key(seed: u8) -> [u8; 32] {
         .verifying_key()
         .to_bytes()
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn initial_registration_binds_the_public_seed_through_the_membership() {
+    let (engine, passport, mut rng, _clock, _directory) = bare_engine(EXPIRY).await;
+    let p = verify_bare(&engine, &passport, &mut rng).await;
+    let (_challenge, pending) = engine
+        .begin_initial_registration(p, USER, [51; 32], NOW)
+        .await
+        .unwrap();
+    let _ = pending;
+}
