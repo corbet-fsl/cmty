@@ -2,7 +2,7 @@
 //! Balance and an issued account grant. (Not production source: `tests.rs` is outside the
 //! measured set.)
 #![allow(dead_code, unused_imports)]
-#[path = "../../../../tests/it/support/mod.rs"]
+#[path = "../../../tests/it/support/mod.rs"]
 #[allow(clippy::duplicate_mod)]
 pub mod support;
 
@@ -56,7 +56,7 @@ pub async fn publish_balance(
 ) -> AdmissionTrust {
     let mut policy = f.engine.policy().lock().await;
     let fixture: serde_json::Value = serde_json::from_slice(include_bytes!(
-        "../../../../tests/it/fixtures/balance-material-v2.json"
+        "../../../tests/it/fixtures/balance-material-v2.json"
     ))
     .unwrap();
     let mut material: cplc::PublicVerifierMaterial =

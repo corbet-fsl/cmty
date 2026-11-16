@@ -1,9 +1,7 @@
 //! The `CommitAuthority` contract that cmty hands to cblc, tested where it is defined: a
 //! direct, ordered sequence of `check` calls on one prepared authority with the real owners.
 //! (Not production source: `tests.rs` is outside the measured set.)
-#[path = "../testkit/kit.rs"]
-#[allow(clippy::duplicate_mod)]
-mod kit;
+use crate::testkit as kit;
 
 use super::*;
 use kit::{EXPIRY, NOW, Open, fixture, grant, support};

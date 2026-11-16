@@ -7,6 +7,11 @@
 // The shared integration fixtures are compiled into library tests under the crate name they use.
 #[cfg(test)]
 extern crate self as cmty;
+// The one shared harness of the library-level owner tests (a single module: the coverage
+// totals gate refuses a source file that appears twice).
+#[cfg(test)]
+#[path = "community/accounting/testkit.rs"]
+mod testkit;
 
 pub mod adapters;
 mod community;
