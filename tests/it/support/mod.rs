@@ -115,8 +115,8 @@ type Gates = cgts::Gatekeeper<
     cgts::LibsqlStore,
     cgts::LegalGate<cgts::legal_storage::LibsqlStore, Authority>,
 >;
-type Rules = SharedRulebook<crbk::LibsqlStore>;
-type Policies = cplc::Policy<Rules, cplc::LibsqlStore, csgn::LibsqlStore>;
+pub type Rules = SharedRulebook<crbk::LibsqlStore>;
+pub type Policies = cplc::Policy<Rules, cplc::LibsqlStore, csgn::LibsqlStore>;
 pub type Legal = cgts::LegalGate<cgts::legal_storage::LibsqlStore, Authority>;
 pub type EngineWith<S, A> = Community<
     S,

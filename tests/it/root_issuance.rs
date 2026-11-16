@@ -18,7 +18,7 @@ use std::sync::{
     Arc,
     atomic::{AtomicI64, Ordering},
 };
-use std::time::Duration;
+use std::{sync::atomic::AtomicUsize, time::Duration};
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn actual_source_admin_issues_once_and_original_holder_proves_root_admission() {
@@ -331,4 +331,219 @@ async fn advancing_only_the_final_release_cut_never_returns_the_blind_answer() {
         Err(cmty::Error::Passport)
     ));
     assert_eq!(w.cut.consumed.load(Ordering::SeqCst), 1);
+}
+
+fn session<'a>(
+    authentication: &'a ckyh::Authentication,
+    valid_until: u64,
+    clock: impl Fn() -> u64 + 'a,
+) -> RootBoardSession<'a, impl Fn() -> u64 + 'a> {
+    RootBoardSession {
+        authentication,
+        valid_until,
+        clock,
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn only_a_root_board_can_own_the_issuer_and_a_source_session_must_leave_room_to_issue() {
+    let mut w = fixture::world().await;
+    let key = IssuerKey::generate(
+        &mut w.rng,
+        KeyId::new("not-root").unwrap(),
+        vec![GateId::new("root-board").unwrap()],
+    )
+    .unwrap();
+    assert!(matches!(
+        w.source.root_board_issuer(key, NOW).await,
+        Err(cmty::Error::Scope)
+    ));
+    // The exclusive session expiry leaves no second inside which to issue.
+    let result = w
+        .source
+        .begin_root_board_issuance(
+            &w.issuer,
+            &mut w.rng,
+            &session(&w.login.authentication, NOW + 1, || NOW),
+        )
+        .await;
+    assert!(matches!(result, Err(cmty::Error::Time)));
+    // The live clock reaches the session expiry between the role lease and its check.
+    let samples = AtomicUsize::new(0);
+    let result = w
+        .source
+        .begin_root_board_issuance(
+            &w.issuer,
+            &mut w.rng,
+            &session(&w.login.authentication, NOW + 10, || {
+                if samples.fetch_add(1, Ordering::SeqCst) == 0 {
+                    NOW
+                } else {
+                    NOW + 10
+                }
+            }),
+        )
+        .await;
+    assert!(matches!(result, Err(cmty::Error::Time)));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn only_the_challenged_source_garden_may_finish_a_source_issuance() {
+    let mut w = fixture::world().await;
+    let challenge = w.begin(NOW + 120).await;
+    let request = w.request(&challenge);
+    // A root board is never a source.
+    let result = w
+        .root
+        .finish_root_board_issuance(
+            &w.issuer,
+            &mut w.rng,
+            &session(&w.login.authentication, NOW + 120, || NOW),
+            &challenge,
+            &request,
+        )
+        .await;
+    assert!(matches!(result, Err(cmty::Error::Scope)));
+    // Another source garden did not begin this challenge.
+    let directory = tempfile::tempdir().unwrap();
+    let db = support::open(
+        &format!("file://{}", directory.path().join("other.db").display()),
+        "",
+    )
+    .await;
+    let (policy, _) = support::policies_in(&db, support::rulebook(), "other").await;
+    let other = Community::new(
+        cmty::storage::LibsqlStorage::new(&db, CommunityId::new("other").unwrap(), 8).unwrap(),
+        vec![w.global.public_key().clone()],
+        Parts {
+            membership: support::members_in(&db, w.clock.clone(), "other"),
+            gates: support::gates_in(&db, "other"),
+            policy,
+        },
+        support::config(EXPIRY, EXPIRY),
+    )
+    .unwrap();
+    let result = other
+        .finish_root_board_issuance(
+            &w.issuer,
+            &mut w.rng,
+            &session(&w.login.authentication, NOW + 120, || NOW),
+            &challenge,
+            &request,
+        )
+        .await;
+    assert!(matches!(result, Err(cmty::Error::Scope)));
+    assert_eq!(w.cut.consumed.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_scheduled_policy_change_inside_the_context_refuses_before_consumption() {
+    let mut w = fixture::world().await;
+    let challenge = w.begin(NOW + 120).await;
+    let request = w.request(&challenge);
+    // Announced after the challenge, effective inside its deadline.
+    w.source
+        .policy()
+        .lock()
+        .await
+        .schedule_rules(
+            Some(1),
+            crbk::Change {
+                rulebook: support::rulebook(),
+                announced_at: NOW as i64,
+                effective_at: (NOW + 30) as i64,
+                notice_seconds: 0,
+                policy_epoch: 2,
+            },
+        )
+        .await
+        .unwrap();
+    assert!(matches!(
+        w.finish(&challenge, &request).await,
+        Err(cmty::Error::Policy)
+    ));
+    assert_eq!(w.cut.consumed.load(Ordering::SeqCst), 0);
+}
+
+/// The final authority cut reads the live clock once more than the checks before it: a second
+/// that changes between the role barrier and that read, and a clock already past the context
+/// deadline at the barrier, each refuse after the nonce was consumed.
+async fn finish_with_clock_cut(
+    cut: Option<(usize, i64, bool)>,
+) -> (cmty::Result<()>, usize, usize) {
+    let mut w = fixture::world().await;
+    let challenge = w.begin(NOW + 120).await;
+    let request = w.request(&challenge);
+    let atomic = w.clock.0.clone();
+    let samples = AtomicUsize::new(0);
+    let result = {
+        let clock = || {
+            let sample = samples.fetch_add(1, Ordering::SeqCst) + 1;
+            let mut value = atomic.load(Ordering::SeqCst) as u64;
+            if let Some((at, to, visible)) = cut
+                && sample == at
+            {
+                atomic.store(to, Ordering::SeqCst);
+                if visible {
+                    value = to as u64;
+                }
+            }
+            value
+        };
+        w.source
+            .finish_root_board_issuance(
+                &w.issuer,
+                &mut w.rng,
+                &session(&w.login.authentication, NOW + 120, clock),
+                &challenge,
+                &request,
+            )
+            .await
+            .map(|_| ())
+    };
+    (
+        result,
+        samples.load(Ordering::SeqCst),
+        w.cut.consumed.load(Ordering::SeqCst),
+    )
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_clock_that_moves_inside_the_final_authority_cut_never_releases_the_answer() {
+    let (calibration, total, consumed) = finish_with_clock_cut(None).await;
+    calibration.unwrap();
+    assert_eq!(consumed, 1);
+    // The cut's own read is the one before the final release.
+    let cut_read = total - 1;
+    // A later second observed by the cut than by the role barrier.
+    let (moved, _, consumed) =
+        finish_with_clock_cut(Some((cut_read, (NOW + 1) as i64, true))).await;
+    assert!(moved.is_err());
+    assert_eq!(consumed, 1);
+    // The barrier itself already ran past the 60 second context deadline.
+    let past = (NOW + 61) as i64;
+    let (late, _, consumed) = finish_with_clock_cut(Some((cut_read - 1, past, false))).await;
+    assert!(late.is_err());
+    assert_eq!(consumed, 1);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_shorter_finish_session_than_the_challenge_refuses_inside_the_context() {
+    let mut w = fixture::world().await;
+    let challenge = w.begin(NOW + 120).await;
+    let request = w.request(&challenge);
+    // The finishing session ends at NOW + 50, before the context deadline NOW + 60, and the
+    // live clock is already inside that gap.
+    let result = w
+        .source
+        .finish_root_board_issuance(
+            &w.issuer,
+            &mut w.rng,
+            &session(&w.login.authentication, NOW + 50, || NOW + 55),
+            &challenge,
+            &request,
+        )
+        .await;
+    assert!(matches!(result, Err(cmty::Error::Time)));
+    assert_eq!(w.cut.consumed.load(Ordering::SeqCst), 0);
 }

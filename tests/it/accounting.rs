@@ -1,5 +1,7 @@
 //! Genuine G1 admission and original Policy grant projection/currentness checks.
 //! These tests do not install a native account service or claim proof acceptance.
+#[path = "accounting/authority.rs"]
+mod authority;
 #[path = "accounting/enrollment.rs"]
 mod enrollment;
 #[path = "accounting/host.rs"]

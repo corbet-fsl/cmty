@@ -3,12 +3,16 @@
 //! The actual native verifier is configured from required authenticated artifacts.
 use super::*;
 use cmty::cgts::cblc::{enrollment::*, storage::MemoryStore};
+#[path = "enrollment/authority.rs"]
+mod authority;
 #[path = "enrollment/cuts.rs"]
 mod cuts;
 #[path = "enrollment/history.rs"]
 mod history;
 #[path = "enrollment/native.rs"]
 pub(super) mod native;
+#[path = "enrollment/succession.rs"]
+mod succession;
 
 type LiveClock = Box<dyn Fn() -> u64 + Send>;
 

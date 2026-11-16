@@ -18,6 +18,8 @@ const AT: u64 = (NOW / ROOT_BOARD_COHORT_SECONDS + 1) * ROOT_BOARD_COHORT_SECOND
 
 struct Root {
     _directory: tempfile::TempDir,
+    db: crlt::Db,
+    common: IssuerPublicKey,
     engine: Engine<cmty::storage::LibsqlStorage>,
     holder: OpaqueHolder,
     expected: AuthenticatedCommunity,
@@ -141,6 +143,8 @@ async fn root() -> Root {
     .unwrap();
     let mut fixture = Root {
         _directory: directory,
+        db,
+        common: common.public_key().clone(),
         engine,
         holder,
         expected,
@@ -153,7 +157,11 @@ async fn root() -> Root {
 
 impl Root {
     async fn proof(&mut self) -> (Challenge, RootBoardPresentation) {
-        let challenge = self.engine.begin(&mut self.rng, AT).await.unwrap();
+        self.proof_at(AT).await
+    }
+
+    async fn proof_at(&mut self, at: u64) -> (Challenge, RootBoardPresentation) {
+        let challenge = self.engine.begin(&mut self.rng, at).await.unwrap();
         assert!(challenge.root_board_request().unwrap().root() == &self.descriptor);
         let proof = self
             .holder
@@ -161,7 +169,7 @@ impl Root {
                 &mut self.rng,
                 &self.expected,
                 challenge.signed_request(),
-                AT,
+                at,
             )
             .unwrap();
         (challenge, proof)
@@ -351,4 +359,196 @@ async fn the_board_is_selected_by_the_constructor_never_by_the_community_name() 
         };
         assert!(engine.is_ok(), "{community} board={root_mode}");
     }
+}
+
+fn selected_root_parts(
+    db: &crlt::Db,
+    community: &str,
+    policy: support::Policies,
+) -> Parts<
+    cmbr::LibsqlStorage,
+    support::Authority,
+    Clock,
+    cgts::LibsqlStore,
+    cgts::LegalGate<cgts::legal_storage::LibsqlStore, support::Authority>,
+    support::Rules,
+    cplc::LibsqlStore,
+    csgn::LibsqlStore,
+> {
+    Parts {
+        membership: support::members_in(db, Clock(Arc::new(AtomicI64::new(AT as i64))), community),
+        gates: support::gates_in(db, community),
+        policy,
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_joint_challenge_is_refused_before_its_start_and_by_another_board() {
+    let mut f = root().await;
+    let (challenge, proof) = f.proof().await;
+    // Before the retained challenge's own start.
+    assert!(matches!(
+        f.engine.verify_root_board(&challenge, &proof, AT - 1).await,
+        Err(cmty::Error::Passport)
+    ));
+    // A different community's root board cannot consume it.
+    let directory = tempfile::tempdir().unwrap();
+    let db = support::open(
+        &format!("file://{}", directory.path().join("other.db").display()),
+        "",
+    )
+    .await;
+    let (policy, _) = support::policies_in(&db, rules(), "example").await;
+    let other = Community::new_root_board(
+        cmty::storage::LibsqlStorage::new(&db, CommunityId::new("example").unwrap(), 8).unwrap(),
+        vec![dummy_issuer()],
+        selected_root_parts(&db, "example", policy),
+        support::config(EXPIRY, EXPIRY),
+    )
+    .unwrap();
+    assert!(matches!(
+        other.verify_root_board(&challenge, &proof, AT).await,
+        Err(cmty::Error::Passport)
+    ));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_ordinary_engine_refuses_a_joint_challenge_and_a_joint_verified_passport() {
+    let mut f = root().await;
+    let (challenge, proof) = f.proof().await;
+    let verified = f
+        .engine
+        .verify_root_board(&challenge, &proof, AT)
+        .await
+        .unwrap();
+    let Root { db, engine, .. } = f;
+    drop(engine);
+    let rules_store = adapters::SharedRulebook::new(crbk::LibsqlStore::new(db.clone()));
+    let signer = csgn::PersistentSigner::open(
+        csgn::LibsqlStore::new(db.community("adminboard").unwrap()),
+        "adminboard",
+        csgn::SecretKey::from_seed(&mut [1; 32]),
+        AT,
+    )
+    .await
+    .unwrap();
+    let policy = cplc::Policy::open(
+        rules_store,
+        cplc::LibsqlStore::new(&db, "adminboard").unwrap(),
+        signer,
+    )
+    .await
+    .unwrap();
+    let ordinary = Community::new(
+        cmty::storage::LibsqlStorage::new(&db, CommunityId::new("adminboard").unwrap(), 8).unwrap(),
+        vec![dummy_issuer()],
+        selected_root_parts(&db, "adminboard", policy),
+        support::config(EXPIRY, EXPIRY),
+    )
+    .unwrap();
+    assert!(matches!(
+        ordinary.verify_root_board(&challenge, &proof, AT).await,
+        Err(cmty::Error::Passport)
+    ));
+    assert!(matches!(
+        ordinary.begin_registration(verified, USER, AT).await,
+        Err(cmty::Error::Passport)
+    ));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_successor_root_descriptor_refuses_a_retained_challenge() {
+    let mut f = root().await;
+    // The next common cohort starts 600 seconds after AT.
+    let later = AT + 600;
+    let (retained, retained_proof) = f.proof_at(later - 10).await;
+    let scope = CommunityId::new("adminboard").unwrap();
+    let mut policy = f.engine.policy().lock().await;
+    let descriptor = RootBoardPublicKey::from_authenticated_beacon(
+        f.common.clone(),
+        scope,
+        policy.epoch(later).await.unwrap(),
+        later,
+    )
+    .unwrap();
+    policy.publish_root_board(&descriptor, later).await.unwrap();
+    drop(policy);
+    assert!(matches!(
+        f.engine
+            .verify_root_board(&retained, &retained_proof, later)
+            .await,
+        Err(cmty::Error::Policy)
+    ));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_joint_challenge_cannot_outlive_the_root_descriptor() {
+    let mut f = root().await;
+    let last = f.descriptor.expires_at() - 1;
+    assert!(matches!(
+        f.engine.begin(&mut f.rng, last).await,
+        Err(cmty::Error::Time)
+    ));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn root_account_admission_without_a_configured_balance_is_refused_after_the_joint_proof() {
+    let mut f = root().await;
+    let login = f.enrol().await;
+    let session = support::Session::new(&login.authentication, f.descriptor.expires_at());
+    let (challenge, proof) = f.proof().await;
+    let result = f
+        .engine
+        .finish_root_board_account_with(
+            &challenge,
+            &proof,
+            AccountAdmission {
+                membership: Admission {
+                    authentication: &login.authentication,
+                    session: &session,
+                    creation: None,
+                    devices: &DEVICES,
+                    lease: crgs::YearMonth::new(2027, 9).unwrap(),
+                },
+                device: DEVICES[0],
+            },
+            AT,
+            async |_, _| Ok(Vec::new()),
+        )
+        .await;
+    assert!(matches!(result, Err(cmty::Error::Reconcile)));
+}
+
+fn dummy_issuer() -> IssuerPublicKey {
+    IssuerKey::generate(
+        &mut StdRng::seed_from_u64(1711),
+        KeyId::new("global").unwrap(),
+        vec![GateId::new("global-test").unwrap()],
+    )
+    .unwrap()
+    .public_key()
+    .clone()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_changed_passport_policy_refuses_a_retained_joint_proof_and_the_last_second_of_the_passport_has_no_challenge()
+ {
+    let mut f = root().await;
+    let (challenge, proof) = f.proof().await;
+    f.engine
+        .update_passport_policy(PassportPolicy {
+            epoch: 7,
+            valid_until: EXPIRY + 86_400,
+            gates: [GateId::new("global-test").unwrap()].into(),
+        })
+        .await
+        .unwrap();
+    assert!(matches!(
+        f.engine.verify_root_board(&challenge, &proof, AT).await,
+        Err(cmty::Error::Policy)
+    ));
+    assert!(matches!(
+        f.engine.begin(&mut f.rng, EXPIRY - 1).await,
+        Err(cmty::Error::Time)
+    ));
 }
