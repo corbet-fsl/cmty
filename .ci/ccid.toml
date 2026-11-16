@@ -38,3 +38,34 @@ workflow = "resolve"
 command = ["bash", ".ci/run-cached.sh"]
 
 [check_shell]
+
+# The one coverage gate of the platform: 100% of emitted production lines and branches from one
+# instrumented execution (ccid coverage run). The totals gate with require_sources refuses a
+# production source file that is missing from the report.
+[coverage]
+llvm_cov = ["--workspace", "--all-features", "--branch", "--no-cfg-coverage", "--no-cfg-coverage-nightly", "--ignore-filename-regex", '(/tests/|/tests\.rs$)']
+report = ["--branch", "--ignore-filename-regex", '(/tests/|/tests\.rs$)']
+gates = ["source", "totals"]
+require_sources = "src"
+
+[[coverage.exclusions]]
+file = "src/community/accounting.rs"
+line = 95
+source = '_ => Error::Storage,'
+reason = "cgts::Gatekeeper::account_shutdown is the only call this match maps and it returns Err only as Error::Disabled (its body is Ok(self.accounts.as_ref().ok_or(Error::Disabled)?.shutdown())), so the second arm cannot execute. Approved by the manager on 2026-11-16: unreachable by type."
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+
+[coverage.exclusions.evidence_sources]
+"src/community/accounting.rs" = "94e064ca73f54d44be6166bc838bb1840524bfaa6280458d6873229ba4015523"
+
+[[coverage.exclusions]]
+file = "src/community/accounting.rs"
+line = 243
+source = '_ => return Err(Error::Reconcile),'
+reason = "cgts account_host answers HostRequest::PublishRecord only with HostResponse::Record and HostRequest::VerifierMaterial only with HostResponse::VerifierMaterial (src/account.rs), and kind selects the request, so the (kind, response) pairs of the other arm cannot occur. Approved by the manager on 2026-11-16: unreachable by type."
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+
+[coverage.exclusions.evidence_sources]
+"src/community/accounting.rs" = "94e064ca73f54d44be6166bc838bb1840524bfaa6280458d6873229ba4015523"

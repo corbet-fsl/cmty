@@ -45,42 +45,14 @@ CBLC_PROOF_DIRECTORY="$(python3 -B .ci/check-account-fixture.py \
 export CBLC_BB CBLC_PROOF_DIRECTORY
 cargo test --locked --no-fail-fast
 
-echo "STAGE: coverage-checker-tests"
-python3 -B .github/test-source-coverage.py
-
 echo "STAGE: first-party"
 python3 .github/check-first-party.py
 
-echo "STAGE: nightly"
-rustup run nightly rustc --version
-NIGHTLY_RUSTC="$(rustup which --toolchain nightly rustc)"
-NIGHTLY_CARGO="$(rustup which --toolchain nightly cargo)"
-NIGHTLY_BIN="$(dirname "$NIGHTLY_RUSTC")"
-export RUSTC="$NIGHTLY_RUSTC"
-export CARGO="$NIGHTLY_CARGO"
-export PATH="$NIGHTLY_BIN:$PATH"
-export RUSTUP_TOOLCHAIN=nightly
-# Bug 2 isolation: coverage data must not reuse the shared cargo target
-# across jobs (stale checkout paths fail the next gate); scope the
-# coverage target to this job only. Native gates keep the shared warm
-# target; outer traps and services are untouched.
-(
-coverage_target="$(mktemp -d)"
-case "$coverage_target" in ""|"$PWD"/*) echo 'unsafe coverage target' >&2; exit 2;; esac
-trap 'rm -rf -- "$coverage_target"' EXIT
-export CARGO_TARGET_DIR="$coverage_target"
-echo "STAGE: llvm-cov-version"
-"$NIGHTLY_CARGO" llvm-cov --version
-echo "STAGE: llvm-cov-json"
-"$NIGHTLY_CARGO" llvm-cov --locked --workspace --all-features --branch --no-cfg-coverage --no-cfg-coverage-nightly --ignore-filename-regex '(/tests/|/tests\.rs$)' --json --output-path coverage.json
-echo "STAGE: llvm-cov-lcov"
-"$NIGHTLY_CARGO" llvm-cov report --locked --branch --ignore-filename-regex '(/tests/|/tests\.rs$)' --lcov --output-path coverage.lcov
-echo "STAGE: llvm-cov-text"
-"$NIGHTLY_CARGO" llvm-cov report --locked --branch --ignore-filename-regex '(/tests/|/tests\.rs$)' --text --output-path coverage.txt
-)
+echo "STAGE: coverage"
+# One instrumented execution on the nightly toolchain; the [coverage] table of .ci/ccid.toml
+# holds the flags, the approved exclusions and the gates (100% lines and branches).
+ccid coverage run
 echo "STAGE: coverage-soft"
 python3 .github/check-coverage.py coverage.json || true
-echo "STAGE: coverage-gate"
 cp coverage.json coverage.lcov coverage.txt "$ARTIFACT_ROOT/"
-python3 .github/check-source-coverage.py coverage.lcov coverage.json coverage.txt
 echo "STAGE: done"

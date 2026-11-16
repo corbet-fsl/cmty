@@ -1,23 +1,29 @@
 # Coverage
 
-CI resolves one fresh Cargo.lock and uses that snapshot for stable checks,
-advisory policy and nightly LLVM branch instrumentation. Both line and branch
-counts must be complete; any reachable gap fails the gate. No production source
-is excluded. Only test harness files (`tests/` and `tests.rs`) are omitted from
-the measured source; their actual round trips still execute.
+CI runs one gate, `ccid coverage run`, configured by the `[coverage]` table of
+`.ci/ccid.toml`. One nightly `cargo llvm-cov` execution (workspace, all features,
+branch instrumentation) writes the raw JSON, LCOV and annotated text reports; the
+`source` gate requires every emitted production line and branch to have a nonzero
+counter (100% of both), cross-checking the three reports of the same execution, and
+the `totals` gate with `require_sources = "src"` refuses a run whose report lacks any
+production source file below `src/` (an incomplete source inventory cannot pass).
+Only test harness files (`tests/` and `tests.rs`) are omitted from the measured
+source; their actual round trips still execute. The native Balance fixtures
+(`CBLC_BB`, `CBLC_PROOF_DIRECTORY`) are the retained, independently pinned CI inputs of
+the same execution. The reports are retained as job artifacts, also on failure.
 
-A configured gate is not a coverage result. The raw report is retained on failure.
+A configured gate is not a coverage result.
 
-The coverage job exports raw JSON, LCOV and annotated source from the same actual test execution.
-The gate requires every emitted production DA line and BRDA branch to have a
-nonzero counter, at 100% for both metrics. It cross-checks file inventories,
-summaries and emitted branch locations against the companion JSON. Missing,
-duplicate, empty or malformed evidence cannot pass. Raw JSON totals remain
-as diagnostic evidence for generic instantiations; source coverage does not
-claim every generic instantiation is covered. All three reports are retained on
-failure. No production source exclusions are currently approved.
+## Approved exclusions
 
-The gate independently reconciles every emitted DA line and hit/miss with the
-same-run annotated report. Removing an interior DA record cannot turn an
-incomplete report green, even when generic summary totals differ. Duplicate raw
-source records also refuse. Corruption tests run before accepting any report.
+Production source is otherwise never excluded. Each exclusion below is a
+`[[coverage.exclusions]]` entry in `.ci/ccid.toml` pinned by the exact source line and
+the SHA-256 of its file; any edit to the file or line invalidates it for review.
+
+Approved by the manager on 2026-11-16, unreachable by type:
+
+- `src/community/accounting.rs:95` (`_ => Error::Storage` in `account_shutdown`):
+  `cgts::Gatekeeper::account_shutdown` returns an error only as `Error::Disabled`.
+- `src/community/accounting.rs:243` (`_ => return Err(Error::Reconcile)` in
+  `publish_account`): the host account owner answers each publication request only with
+  its matching response.
