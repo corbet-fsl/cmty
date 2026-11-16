@@ -35,19 +35,11 @@ fn sha(bytes: &[u8]) -> String {
     HEXLOWER.encode(&Sha256::digest(bytes))
 }
 
-/// The capture's extension group. The SRS is not stored with the capture: it is the one of the
-/// setup lock, read where the other native tests read it, and member-world.json pins it.
+/// The capture's extension group: manifest, circuits, keys and the SRS, all read from the world
+/// directory (CI assembles it from the capture and the retained group) and checked against the
+/// digests member-world.json pins.
 fn artifacts(world: &MemberWorld) -> ExtensionArtifacts {
-    let account = PathBuf::from(
-        std::env::var_os("CBLC_PROOF_DIRECTORY")
-            .expect("member world tests read the setup-lock SRS beside the native fixtures"),
-    );
-    let setup = account
-        .parent()
-        .unwrap()
-        .parent()
-        .unwrap()
-        .join("record/setup");
+    let setup = world.dir.join("setup");
     let read = |path: PathBuf| std::fs::read(&path).unwrap_or_else(|e| panic!("{path:?}: {e}"));
     // member-world.json pins the SRS the world was proved with.
     world.check_setup(&setup);
@@ -200,6 +192,70 @@ impl cmty::cgts::cblc::current_device::CurrentLineage for Current {
     }
 }
 
+/// The capture's own ledger on `store`: its policy, extension, activation, admitted enrollment root
+/// and certificate issuer, still empty (no member, no settlement).
+pub(super) fn world_ledger(
+    world: &MemberWorld,
+    trust: AdmissionTrust,
+    store: MemoryStore,
+) -> AccountLedger<NativeAccountVerifier> {
+    let options = NativeVerifierOptions {
+        executable: std::env::var_os("CBLC_BB")
+            .expect("member world tests require the maintained native worker")
+            .into(),
+        timeout: Duration::from_secs(180),
+        maximum_parallel: 1,
+        max_proof_bytes: EXTENSION_PROOF_BYTES,
+        threads: 1,
+        memory_megabytes: 8192,
+    };
+    let activation = &world.activation["activation"];
+    let mut ledger = AccountLedger::with_store(
+        store,
+        trust,
+        serde_json::from_value(world.ledger_policy.clone()).unwrap(),
+        super::enrollment::native::verifier(),
+        SigningKey::from_bytes(&[9; 32]),
+    )
+    .unwrap()
+    .with_extensions(
+        serde_json::from_value(world.manifest["extension"].clone()).unwrap(),
+        NativeExtensionVerifier::new(options.clone(), options, artifacts(&world)).unwrap(),
+        ExtensionLimits {
+            global_burst: 1000,
+            subject_burst: 500,
+            replenish: Duration::from_secs(1),
+            maximum_keys: NonZeroUsize::new(32).unwrap(),
+        },
+        ExtensionActivation {
+            account: serde_json::from_value(activation["account"].clone()).unwrap(),
+            proof: HEXLOWER
+                .decode(activation["proof"].as_str().unwrap().as_bytes())
+                .unwrap(),
+        },
+    )
+    .unwrap();
+    // The trusted host admits the capture's enrollment root (the real enrollment flow cannot
+    // reproduce it) and records the fixture certificate issuer the proofs name.
+    let enrollment = &world.world["enrollment"];
+    ledger
+        .admit_checkpoint(
+            enrollment["slot"].as_u64().unwrap(),
+            serde_json::from_value(enrollment["root"].clone()).unwrap(),
+        )
+        .unwrap();
+    ledger
+        .record_certificate_issuer(
+            [0x1d; 32],
+            cssr::certificate::CertificateIssuer::new(&[3; 32])
+                .unwrap()
+                .public_key(),
+            1,
+        )
+        .unwrap();
+    ledger
+}
+
 type Live = Box<dyn Fn() -> u64 + Send>;
 type Service = AccountService<NativeAccountVerifier, Live>;
 
@@ -221,60 +277,7 @@ async fn world_owner(
     let read = clock.clone();
     tokio::task::spawn_blocking(move || {
         let mut grants = Grants::new(now);
-        let options = NativeVerifierOptions {
-            executable: std::env::var_os("CBLC_BB")
-                .expect("member world tests require the maintained native worker")
-                .into(),
-            timeout: Duration::from_secs(180),
-            maximum_parallel: 1,
-            max_proof_bytes: EXTENSION_PROOF_BYTES,
-            threads: 1,
-            memory_megabytes: 8192,
-        };
-        let activation = &world.activation["activation"];
-        let mut ledger = AccountLedger::with_store(
-            MemoryStore::default(),
-            grants.trust(),
-            serde_json::from_value(world.ledger_policy.clone()).unwrap(),
-            super::enrollment::native::verifier(),
-            SigningKey::from_bytes(&[9; 32]),
-        )
-        .unwrap()
-        .with_extensions(
-            serde_json::from_value(world.manifest["extension"].clone()).unwrap(),
-            NativeExtensionVerifier::new(options.clone(), options, artifacts(&world)).unwrap(),
-            ExtensionLimits {
-                global_burst: 1000,
-                subject_burst: 500,
-                replenish: Duration::from_secs(1),
-                maximum_keys: NonZeroUsize::new(32).unwrap(),
-            },
-            ExtensionActivation {
-                account: serde_json::from_value(activation["account"].clone()).unwrap(),
-                proof: HEXLOWER
-                    .decode(activation["proof"].as_str().unwrap().as_bytes())
-                    .unwrap(),
-            },
-        )
-        .unwrap();
-        // The trusted host admits the capture's enrollment root (the real enrollment flow cannot
-        // reproduce it) and records the fixture certificate issuer the proofs name.
-        let enrollment = &world.world["enrollment"];
-        ledger
-            .admit_checkpoint(
-                enrollment["slot"].as_u64().unwrap(),
-                serde_json::from_value(enrollment["root"].clone()).unwrap(),
-            )
-            .unwrap();
-        ledger
-            .record_certificate_issuer(
-                [0x1d; 32],
-                cssr::certificate::CertificateIssuer::new(&[3; 32])
-                    .unwrap()
-                    .public_key(),
-                1,
-            )
-            .unwrap();
+        let mut ledger = world_ledger(&world, grants.trust(), MemoryStore::default());
         let mut installed = None;
         if settlement {
             let key = Rsa::generate(3072).unwrap();

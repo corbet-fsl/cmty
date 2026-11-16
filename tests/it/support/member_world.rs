@@ -29,9 +29,10 @@ fn hex_sha256(bytes: &[u8]) -> String {
 }
 
 impl MemberWorld {
-    /// `MEMBER_WORLD_DIR` wins; otherwise the committed capture next to the tests.
+    /// `CBLC_MEMBER_WORLD` (CI: the verified snapshot of the capture plus the retained group) wins, then `MEMBER_WORLD_DIR`; otherwise the committed capture next to the tests.
     pub fn load() -> Self {
-        let dir = std::env::var_os("MEMBER_WORLD_DIR")
+        let dir = std::env::var_os("CBLC_MEMBER_WORLD")
+            .or_else(|| std::env::var_os("MEMBER_WORLD_DIR"))
             .map(PathBuf::from)
             .unwrap_or_else(|| {
                 Path::new(env!("CARGO_MANIFEST_DIR"))

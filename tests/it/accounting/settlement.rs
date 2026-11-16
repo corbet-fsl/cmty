@@ -16,8 +16,12 @@ use zeroize::Zeroizing;
 #[path = "settlement/native.rs"]
 mod native;
 
-const REALM: &str = "community-example";
-const AT: u64 = 114;
+// The member world's community: its extension and activation name it.
+const REALM: &str = "example";
+// The fixture timeline (key expiry at +200, settlement window +100..+200, owner snapshot end +190)
+// runs on the member world's own clock: its ledger policy is valid from NOW, day-aligned.
+pub(super) const BASE: u64 = 1_799_971_200;
+const AT: u64 = BASE + 114;
 pub(super) const PERIOD_KEY: &str = "record/window";
 pub(super) const QUOTA_KEY: &str = "outcomes/allowance";
 
@@ -56,7 +60,7 @@ impl cplc::Storage for PublicationStore {
         self.inner.compare_exchange(expected, next).await?;
         let value = serde_json::to_value(next).unwrap();
         if value["balance"]["cose"].is_array() && self.late.swap(false, Ordering::SeqCst) {
-            self.clock.0.store(200, Ordering::SeqCst);
+            self.clock.0.store((BASE + 200) as i64, Ordering::SeqCst);
             self.advanced.store(true, Ordering::SeqCst);
         }
         Ok(())
@@ -85,7 +89,7 @@ pub(super) struct Fixture {
     pub(super) _directory: tempfile::TempDir,
 }
 pub(super) async fn fixture() -> Fixture {
-    fixture_until(2000).await
+    fixture_until(BASE + 2000).await
 }
 async fn fixture_until(valid_until: u64) -> Fixture {
     let directory = tempfile::tempdir().unwrap();
@@ -102,12 +106,12 @@ async fn fixture_until(valid_until: u64) -> Fixture {
     let advanced = Arc::new(AtomicBool::new(false));
     let rules_store = cmty::adapters::SharedRulebook::new(crbk::LibsqlStore::new(db.clone()));
     // Policy's original day-rounded signatures require an independently
-    // provisioned key active at day zero, not a fabricated captured signature.
+    // provisioned key active at the day start of the world clock, not a fabricated captured signature.
     let signer = csgn::PersistentSigner::create(
         csgn::LibsqlStore::new(db.community(REALM).unwrap()),
         REALM,
         csgn::SecretKey::from_seed(&mut [31; 32]),
-        0,
+        BASE,
         86_400,
     )
     .await
@@ -199,7 +203,7 @@ async fn fixture_until(valid_until: u64) -> Fixture {
         Config {
             passport: PassportPolicy {
                 epoch: 7,
-                valid_until: 86_400,
+                valid_until: BASE + 86_400,
                 gates: [gate].into(),
             },
             valid_until,
@@ -226,8 +230,8 @@ pub(super) fn issuer() -> (SettlementConfig, SettlementIssuer) {
     let rsa = Rsa::generate(3072).unwrap();
     let raw = Zeroizing::new(rsa.private_key_to_der().unwrap());
     let config: SettlementConfig = serde_json::from_value(json!({
-        "epoch": {"purpose":"outcome-deposit-v1", "community":REALM, "epoch":1,
-            "valid_from":100_000, "valid_until":200_000,
+        "epoch": {"purpose":"outcome-deposit-v1", "community":REALM, "epoch":BASE / 100 + 1,
+            "valid_from":(BASE + 100) * 1000, "valid_until":(BASE + 200) * 1000,
             "public_key_der":rsa.public_key_to_der().unwrap()},
         "policyEpoch":3, /* the fixture policy epoch after its rulebook and schema installs */ "periodSeconds":100, "quota":4,
         "pendingCapacity":8, "issuanceMembersCapacity":8, "roomEpochs":[]
@@ -312,7 +316,7 @@ async fn awaited_balance_publication_at_exclusive_key_expiry_is_uncertain_and_fe
         Err(Error::Reconcile)
     ));
     assert!(f.advanced.load(Ordering::SeqCst));
-    assert_eq!(clbs::Clock::now(&f.clock).unwrap(), 200);
+    assert_eq!(clbs::Clock::now(&f.clock).unwrap(), (BASE + 200) as i64);
     let stored = cplc::LibsqlStore::new(&f._db, REALM)
         .unwrap()
         .load()
@@ -328,7 +332,9 @@ async fn awaited_balance_publication_at_exclusive_key_expiry_is_uncertain_and_fe
     // The real mode and Balance may already have committed. No successful feed
     // or known-no-effect refusal is reported; another native call stays fenced.
     assert!(matches!(
-        f.host.publish_account_material(PERIOD_KEY, || 200).await,
+        f.host
+            .publish_account_material(PERIOD_KEY, || BASE + 200)
+            .await,
         Err(Error::Reconcile)
     ));
     shutdown.shutdown().await.unwrap();
@@ -336,7 +342,7 @@ async fn awaited_balance_publication_at_exclusive_key_expiry_is_uncertain_and_fe
 
 // The snapshot deadline of these fixtures: a scheduled boundary of the daily
 // owner before the settlement window ends (200).
-const OWNER_UNTIL: u64 = 190;
+const OWNER_UNTIL: u64 = BASE + 190;
 
 /// Reconcile while the trusted clock jumps to `target` inside the daily owner's
 /// commit decision: after the ledger sampled its decision time, during the

@@ -11,8 +11,8 @@ fn changed(
     let rsa = Rsa::generate(3072).unwrap();
     let raw = Zeroizing::new(rsa.private_key_to_der().unwrap());
     let mut value = json!({
-        "epoch": {"purpose":"outcome-deposit-v1", "community":REALM, "epoch":1,
-            "valid_from":100_000, "valid_until":200_000,
+        "epoch": {"purpose":"outcome-deposit-v1", "community":REALM, "epoch":BASE / 100 + 1,
+            "valid_from":(BASE + 100) * 1000, "valid_until":(BASE + 200) * 1000,
             "public_key_der":rsa.public_key_to_der().unwrap()},
         "policyEpoch":3, "periodSeconds":100, "quota":4,
         "pendingCapacity":8, "issuanceMembersCapacity":8, "roomEpochs":[]
@@ -83,7 +83,7 @@ async fn a_configuration_of_another_quota_is_refused() {
 async fn an_issuer_of_another_epoch_is_refused() {
     let (config, issuer) = changed(
         |_| {},
-        Some(&|v: &mut Value| v["epoch"]["epoch"] = json!(2)),
+        Some(&|v: &mut Value| v["epoch"]["epoch"] = json!(BASE / 100 + 2)),
     );
     refused(config, issuer).await;
 }
