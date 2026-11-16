@@ -462,6 +462,72 @@ async fn the_member_world_frontier_publishes_a_record_epoch() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn material_after_a_record_period_change_refuses_the_older_epoch_length() {
+    let world = Arc::new(MemberWorld::load());
+    let mut f = crate::support::fixture(EXPIRY, EXPIRY).await;
+    let mut rules = f.rules.clone();
+    crbk::RecordEpochSettings::define(&mut rules, RECORD_KEY).unwrap();
+    let schedule = |rules: &crbk::Rulebook, effective: u64, epoch| crbk::Change {
+        rulebook: rules.clone(),
+        announced_at: NOW as i64,
+        effective_at: effective as i64,
+        notice_seconds: 0,
+        policy_epoch: epoch,
+    };
+    rules
+        .set_community(RECORD_KEY, Some(serde_json::json!(PERIOD)))
+        .unwrap();
+    let first = schedule(&rules, NOW + 1, 2);
+    f.engine
+        .policy()
+        .lock()
+        .await
+        .schedule_rules(Some(1), first)
+        .await
+        .unwrap();
+    let (service, clock, _, _) = world_owner(world.clone(), false, vec![1]).await;
+    clock.store(NOW + 1, Ordering::SeqCst);
+    f.engine = f.engine.with_account_service(service).await.ok().unwrap();
+    let published = f
+        .engine
+        .publish_account_record(RECORD_KEY, || NOW + 1)
+        .await
+        .unwrap();
+    assert_eq!(
+        published.record.descriptor().expires_at - published.record.descriptor().starts_at,
+        PERIOD
+    );
+    // While the period is unchanged, material carries that epoch and publishes.
+    clock.store(NOW + 5, Ordering::SeqCst);
+    let feed = f
+        .engine
+        .publish_account_material(RECORD_KEY, || NOW + 5)
+        .await
+        .unwrap();
+    assert!(feed.balance.is_some());
+    // A legitimate rules revision doubles the record period. The owner's material still names
+    // the published epoch, whose length is the old period: the publication is uncertain.
+    rules
+        .set_community(RECORD_KEY, Some(serde_json::json!(2 * PERIOD)))
+        .unwrap();
+    let second = schedule(&rules, NOW + 10, 3);
+    f.engine
+        .policy()
+        .lock()
+        .await
+        .schedule_rules(Some(2), second)
+        .await
+        .unwrap();
+    clock.store(NOW + 20, Ordering::SeqCst);
+    assert!(matches!(
+        f.engine
+            .publish_account_material(RECORD_KEY, || NOW + 20)
+            .await,
+        Err(Error::Reconcile)
+    ));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_member_world_deposit_stages_under_daily_settlement() {
     let world = Arc::new(MemberWorld::load());
     let f = crate::support::fixture(EXPIRY, EXPIRY).await;
