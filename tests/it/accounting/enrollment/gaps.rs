@@ -117,12 +117,10 @@ async fn publisher_clock_regressing_at_the_commit_refuses_and_a_fresh_read_publi
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn historical_read_rechecks_a_later_second_and_refuses_past_the_snapshot_deadline() {
-    let f = enrolled().await;
-    let slot = publishes(&f).await.unwrap().slot;
+    let f = Box::pin(enrolled()).await;
+    let slot = Box::pin(publishes(&f)).await.unwrap().slot;
     // Five capture samples, then the read's own two samples.
-    let steady = f
-        .engine
-        .account_checkpoint(Some(slot), stepped(6, NOW + 1))
+    let steady = Box::pin(f.engine.account_checkpoint(Some(slot), stepped(6, NOW + 1)))
         .await
         .unwrap();
     assert_eq!(steady.unwrap().slot, slot);
