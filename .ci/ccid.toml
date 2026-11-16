@@ -55,7 +55,7 @@ evidence = "docs/COVERAGE.md#approved-exclusions"
 targets = ["native"]
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting.rs" = "94e064ca73f54d44be6166bc838bb1840524bfaa6280458d6873229ba4015523"
+"src/community/accounting.rs" = "e477c5c7315d3910a8bce5e4cb980ae5eef1dadc81bc11f7d9664067fce0f869"
 
 [[coverage.exclusions]]
 file = "src/community/accounting.rs"
@@ -66,7 +66,7 @@ evidence = "docs/COVERAGE.md#approved-exclusions"
 targets = ["native"]
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting.rs" = "94e064ca73f54d44be6166bc838bb1840524bfaa6280458d6873229ba4015523"
+"src/community/accounting.rs" = "e477c5c7315d3910a8bce5e4cb980ae5eef1dadc81bc11f7d9664067fce0f869"
 
 # Unreachable defensive guards ruled U by the independent arbiter (opus-review-revslot UNREACHABLE-RULING.md), proofs in each reason.
 
@@ -262,7 +262,7 @@ targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/authority.rs" = "afcf018b368e612a48a00974cb0ece54707df73c502829475c06549567386415"
+"src/community/accounting/authority.rs" = "91f067042910a8fea11b76b3ddb6f138d87f9a06eb18257b95e40f5edf0074c0"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/authority.rs"
@@ -274,7 +274,7 @@ targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/authority.rs" = "afcf018b368e612a48a00974cb0ece54707df73c502829475c06549567386415"
+"src/community/accounting/authority.rs" = "91f067042910a8fea11b76b3ddb6f138d87f9a06eb18257b95e40f5edf0074c0"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/authority.rs"
@@ -286,7 +286,7 @@ targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/authority.rs" = "afcf018b368e612a48a00974cb0ece54707df73c502829475c06549567386415"
+"src/community/accounting/authority.rs" = "91f067042910a8fea11b76b3ddb6f138d87f9a06eb18257b95e40f5edf0074c0"
 "src/community.rs" = "cad5c4814af036bfa23b31b3f73b0f639168814ab3b46fe0baae3ded8ff45a73"
 
 [[coverage.exclusions]]
@@ -299,20 +299,20 @@ targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/authority.rs" = "afcf018b368e612a48a00974cb0ece54707df73c502829475c06549567386415"
+"src/community/accounting/authority.rs" = "91f067042910a8fea11b76b3ddb6f138d87f9a06eb18257b95e40f5edf0074c0"
 "src/community.rs" = "cad5c4814af036bfa23b31b3f73b0f639168814ab3b46fe0baae3ded8ff45a73"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/authority.rs"
 line = 115
-source = "|| state.policy.key_ring().map_err(policy_error)?.to_cbor()"
+source = "|| state.policy.key_ring().map_err(policy_fault)?.to_cbor()"
 reason = "The ring lives in memory and changes only through rotate or prune via update(&mut) (cplc@bf23b4f policy.rs L177-184; csgn@e33d6c9 storage.rs L224-230). Signing in prepare's verified_settings changes active_signed_until, not the ring CBOR: signed_until is encoded only for retired keys (csgn signer.rs L172-210, L295-305; ring.rs L87-112). Locked dependency sources read for this proof (crate@lockrev path sha256): cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy.rs sha256 15c707a5051bf0b20e43450fd85c6b980b71422946b728db9af77dd55c3d5307; csgn@e33d6c943d83328ee91f7804d833c9d3be3ac4cf src/storage.rs sha256 eb03f586480deb0169990bb1aed4b68f100fa5503f43df1016f1c2c62a1f1348; csgn@e33d6c943d83328ee91f7804d833c9d3be3ac4cf src/signer.rs sha256 17758e76f3f8928538f3bd86661b9e5c4bbf6ae36d69a57cf5df52890f151630; csgn@e33d6c943d83328ee91f7804d833c9d3be3ac4cf src/ring.rs sha256 2da3e5b0703308288acf6ceb4e70d2328fc692bbf1bfbc8b8f398126af84cdd4;"
 evidence = "docs/COVERAGE.md#approved-exclusions"
 targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/authority.rs" = "afcf018b368e612a48a00974cb0ece54707df73c502829475c06549567386415"
+"src/community/accounting/authority.rs" = "91f067042910a8fea11b76b3ddb6f138d87f9a06eb18257b95e40f5edf0074c0"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/authority.rs"
@@ -323,7 +323,7 @@ evidence = "docs/COVERAGE.md#approved-exclusions"
 targets = ["native"]
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/authority.rs" = "afcf018b368e612a48a00974cb0ece54707df73c502829475c06549567386415"
+"src/community/accounting/authority.rs" = "91f067042910a8fea11b76b3ddb6f138d87f9a06eb18257b95e40f5edf0074c0"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/authority.rs"
@@ -335,7 +335,7 @@ targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/authority.rs" = "afcf018b368e612a48a00974cb0ece54707df73c502829475c06549567386415"
+"src/community/accounting/authority.rs" = "91f067042910a8fea11b76b3ddb6f138d87f9a06eb18257b95e40f5edf0074c0"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/authority.rs"
@@ -347,7 +347,7 @@ targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/authority.rs" = "afcf018b368e612a48a00974cb0ece54707df73c502829475c06549567386415"
+"src/community/accounting/authority.rs" = "91f067042910a8fea11b76b3ddb6f138d87f9a06eb18257b95e40f5edf0074c0"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/authority.rs"
@@ -359,7 +359,7 @@ targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/authority.rs" = "afcf018b368e612a48a00974cb0ece54707df73c502829475c06549567386415"
+"src/community/accounting/authority.rs" = "91f067042910a8fea11b76b3ddb6f138d87f9a06eb18257b95e40f5edf0074c0"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/authority.rs"
@@ -371,7 +371,7 @@ targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/authority.rs" = "afcf018b368e612a48a00974cb0ece54707df73c502829475c06549567386415"
+"src/community/accounting/authority.rs" = "91f067042910a8fea11b76b3ddb6f138d87f9a06eb18257b95e40f5edf0074c0"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/authority.rs"
@@ -383,7 +383,7 @@ targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/authority.rs" = "afcf018b368e612a48a00974cb0ece54707df73c502829475c06549567386415"
+"src/community/accounting/authority.rs" = "91f067042910a8fea11b76b3ddb6f138d87f9a06eb18257b95e40f5edf0074c0"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/authority.rs"
@@ -395,7 +395,7 @@ targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/authority.rs" = "afcf018b368e612a48a00974cb0ece54707df73c502829475c06549567386415"
+"src/community/accounting/authority.rs" = "91f067042910a8fea11b76b3ddb6f138d87f9a06eb18257b95e40f5edf0074c0"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/authority.rs"
@@ -407,7 +407,7 @@ targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/authority.rs" = "afcf018b368e612a48a00974cb0ece54707df73c502829475c06549567386415"
+"src/community/accounting/authority.rs" = "91f067042910a8fea11b76b3ddb6f138d87f9a06eb18257b95e40f5edf0074c0"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/authority.rs"
@@ -419,7 +419,7 @@ targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/authority.rs" = "afcf018b368e612a48a00974cb0ece54707df73c502829475c06549567386415"
+"src/community/accounting/authority.rs" = "91f067042910a8fea11b76b3ddb6f138d87f9a06eb18257b95e40f5edf0074c0"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/authority.rs"
@@ -431,7 +431,7 @@ targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/authority.rs" = "afcf018b368e612a48a00974cb0ece54707df73c502829475c06549567386415"
+"src/community/accounting/authority.rs" = "91f067042910a8fea11b76b3ddb6f138d87f9a06eb18257b95e40f5edf0074c0"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/authority.rs"
@@ -443,7 +443,7 @@ targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/authority.rs" = "afcf018b368e612a48a00974cb0ece54707df73c502829475c06549567386415"
+"src/community/accounting/authority.rs" = "91f067042910a8fea11b76b3ddb6f138d87f9a06eb18257b95e40f5edf0074c0"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/authority.rs"
@@ -455,7 +455,7 @@ targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/authority.rs" = "afcf018b368e612a48a00974cb0ece54707df73c502829475c06549567386415"
+"src/community/accounting/authority.rs" = "91f067042910a8fea11b76b3ddb6f138d87f9a06eb18257b95e40f5edf0074c0"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/authority.rs"
@@ -466,7 +466,7 @@ evidence = "docs/COVERAGE.md#approved-exclusions"
 targets = ["native"]
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/authority.rs" = "afcf018b368e612a48a00974cb0ece54707df73c502829475c06549567386415"
+"src/community/accounting/authority.rs" = "91f067042910a8fea11b76b3ddb6f138d87f9a06eb18257b95e40f5edf0074c0"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/authority.rs"
@@ -478,7 +478,7 @@ targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/authority.rs" = "afcf018b368e612a48a00974cb0ece54707df73c502829475c06549567386415"
+"src/community/accounting/authority.rs" = "91f067042910a8fea11b76b3ddb6f138d87f9a06eb18257b95e40f5edf0074c0"
 "src/community.rs" = "cad5c4814af036bfa23b31b3f73b0f639168814ab3b46fe0baae3ded8ff45a73"
 
 [[coverage.exclusions]]
@@ -491,7 +491,7 @@ targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/authority.rs" = "afcf018b368e612a48a00974cb0ece54707df73c502829475c06549567386415"
+"src/community/accounting/authority.rs" = "91f067042910a8fea11b76b3ddb6f138d87f9a06eb18257b95e40f5edf0074c0"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/authority.rs"
@@ -503,7 +503,7 @@ targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/authority.rs" = "afcf018b368e612a48a00974cb0ece54707df73c502829475c06549567386415"
+"src/community/accounting/authority.rs" = "91f067042910a8fea11b76b3ddb6f138d87f9a06eb18257b95e40f5edf0074c0"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/authority.rs"
@@ -514,7 +514,7 @@ evidence = "docs/COVERAGE.md#approved-exclusions"
 targets = ["native"]
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/authority.rs" = "afcf018b368e612a48a00974cb0ece54707df73c502829475c06549567386415"
+"src/community/accounting/authority.rs" = "91f067042910a8fea11b76b3ddb6f138d87f9a06eb18257b95e40f5edf0074c0"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/authority.rs"
@@ -526,8 +526,8 @@ targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/authority.rs" = "afcf018b368e612a48a00974cb0ece54707df73c502829475c06549567386415"
-"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
+"src/community/accounting/authority.rs" = "91f067042910a8fea11b76b3ddb6f138d87f9a06eb18257b95e40f5edf0074c0"
+"src/community/accounting/enrollment.rs" = "b9d90d3839a683f090140b6007fceec68b3e7b57602ff1f72bfecead1aace0ad"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/authority.rs"
@@ -538,8 +538,8 @@ evidence = "docs/COVERAGE.md#approved-exclusions"
 targets = ["native"]
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/authority.rs" = "afcf018b368e612a48a00974cb0ece54707df73c502829475c06549567386415"
-"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
+"src/community/accounting/authority.rs" = "91f067042910a8fea11b76b3ddb6f138d87f9a06eb18257b95e40f5edf0074c0"
+"src/community/accounting/enrollment.rs" = "b9d90d3839a683f090140b6007fceec68b3e7b57602ff1f72bfecead1aace0ad"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/authority.rs"
@@ -551,7 +551,7 @@ targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/authority.rs" = "afcf018b368e612a48a00974cb0ece54707df73c502829475c06549567386415"
+"src/community/accounting/authority.rs" = "91f067042910a8fea11b76b3ddb6f138d87f9a06eb18257b95e40f5edf0074c0"
 "src/community.rs" = "cad5c4814af036bfa23b31b3f73b0f639168814ab3b46fe0baae3ded8ff45a73"
 
 [[coverage.exclusions]]
@@ -563,7 +563,7 @@ evidence = "docs/COVERAGE.md#approved-exclusions"
 targets = ["native"]
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/authority.rs" = "afcf018b368e612a48a00974cb0ece54707df73c502829475c06549567386415"
+"src/community/accounting/authority.rs" = "91f067042910a8fea11b76b3ddb6f138d87f9a06eb18257b95e40f5edf0074c0"
 "src/community.rs" = "cad5c4814af036bfa23b31b3f73b0f639168814ab3b46fe0baae3ded8ff45a73"
 
 [[coverage.exclusions]]
@@ -600,7 +600,7 @@ targets = ["native"]
 branch = { block = 0, id = 1 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
+"src/community/accounting/enrollment.rs" = "b9d90d3839a683f090140b6007fceec68b3e7b57602ff1f72bfecead1aace0ad"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
@@ -611,7 +611,7 @@ evidence = "docs/COVERAGE.md#approved-exclusions"
 targets = ["native"]
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
+"src/community/accounting/enrollment.rs" = "b9d90d3839a683f090140b6007fceec68b3e7b57602ff1f72bfecead1aace0ad"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
@@ -623,7 +623,7 @@ targets = ["native"]
 branch = { block = 0, id = 1 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
+"src/community/accounting/enrollment.rs" = "b9d90d3839a683f090140b6007fceec68b3e7b57602ff1f72bfecead1aace0ad"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
@@ -634,7 +634,7 @@ evidence = "docs/COVERAGE.md#approved-exclusions"
 targets = ["native"]
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
+"src/community/accounting/enrollment.rs" = "b9d90d3839a683f090140b6007fceec68b3e7b57602ff1f72bfecead1aace0ad"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
@@ -646,7 +646,7 @@ targets = ["native"]
 branch = { block = 0, id = 1 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
+"src/community/accounting/enrollment.rs" = "b9d90d3839a683f090140b6007fceec68b3e7b57602ff1f72bfecead1aace0ad"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
@@ -657,7 +657,7 @@ evidence = "docs/COVERAGE.md#approved-exclusions"
 targets = ["native"]
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
+"src/community/accounting/enrollment.rs" = "b9d90d3839a683f090140b6007fceec68b3e7b57602ff1f72bfecead1aace0ad"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
@@ -669,7 +669,7 @@ targets = ["native"]
 branch = { block = 0, id = 1 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
+"src/community/accounting/enrollment.rs" = "b9d90d3839a683f090140b6007fceec68b3e7b57602ff1f72bfecead1aace0ad"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
@@ -680,7 +680,7 @@ evidence = "docs/COVERAGE.md#approved-exclusions"
 targets = ["native"]
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
+"src/community/accounting/enrollment.rs" = "b9d90d3839a683f090140b6007fceec68b3e7b57602ff1f72bfecead1aace0ad"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
@@ -692,7 +692,7 @@ targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
+"src/community/accounting/enrollment.rs" = "b9d90d3839a683f090140b6007fceec68b3e7b57602ff1f72bfecead1aace0ad"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
@@ -703,7 +703,7 @@ evidence = "docs/COVERAGE.md#approved-exclusions"
 targets = ["native"]
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
+"src/community/accounting/enrollment.rs" = "b9d90d3839a683f090140b6007fceec68b3e7b57602ff1f72bfecead1aace0ad"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
@@ -715,8 +715,8 @@ targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
-"src/community/accounting/authority.rs" = "afcf018b368e612a48a00974cb0ece54707df73c502829475c06549567386415"
+"src/community/accounting/enrollment.rs" = "b9d90d3839a683f090140b6007fceec68b3e7b57602ff1f72bfecead1aace0ad"
+"src/community/accounting/authority.rs" = "91f067042910a8fea11b76b3ddb6f138d87f9a06eb18257b95e40f5edf0074c0"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
@@ -728,7 +728,7 @@ targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
+"src/community/accounting/enrollment.rs" = "b9d90d3839a683f090140b6007fceec68b3e7b57602ff1f72bfecead1aace0ad"
 "src/community.rs" = "cad5c4814af036bfa23b31b3f73b0f639168814ab3b46fe0baae3ded8ff45a73"
 "src/types.rs" = "b6b2b7fa8beebb2fa5779eb8d086d9d011911b37b65514952740b5cc0b75cb29"
 
@@ -741,8 +741,8 @@ evidence = "docs/COVERAGE.md#approved-exclusions"
 targets = ["native"]
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
-"src/community/accounting/authority.rs" = "afcf018b368e612a48a00974cb0ece54707df73c502829475c06549567386415"
+"src/community/accounting/enrollment.rs" = "b9d90d3839a683f090140b6007fceec68b3e7b57602ff1f72bfecead1aace0ad"
+"src/community/accounting/authority.rs" = "91f067042910a8fea11b76b3ddb6f138d87f9a06eb18257b95e40f5edf0074c0"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
@@ -754,7 +754,7 @@ targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
+"src/community/accounting/enrollment.rs" = "b9d90d3839a683f090140b6007fceec68b3e7b57602ff1f72bfecead1aace0ad"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
@@ -766,7 +766,7 @@ targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
+"src/community/accounting/enrollment.rs" = "b9d90d3839a683f090140b6007fceec68b3e7b57602ff1f72bfecead1aace0ad"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
@@ -778,7 +778,7 @@ targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
+"src/community/accounting/enrollment.rs" = "b9d90d3839a683f090140b6007fceec68b3e7b57602ff1f72bfecead1aace0ad"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
@@ -790,8 +790,8 @@ targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
-"src/community/accounting/authority.rs" = "afcf018b368e612a48a00974cb0ece54707df73c502829475c06549567386415"
+"src/community/accounting/enrollment.rs" = "b9d90d3839a683f090140b6007fceec68b3e7b57602ff1f72bfecead1aace0ad"
+"src/community/accounting/authority.rs" = "91f067042910a8fea11b76b3ddb6f138d87f9a06eb18257b95e40f5edf0074c0"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
@@ -802,8 +802,8 @@ evidence = "docs/COVERAGE.md#approved-exclusions"
 targets = ["native"]
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
-"src/community/accounting/authority.rs" = "afcf018b368e612a48a00974cb0ece54707df73c502829475c06549567386415"
+"src/community/accounting/enrollment.rs" = "b9d90d3839a683f090140b6007fceec68b3e7b57602ff1f72bfecead1aace0ad"
+"src/community/accounting/authority.rs" = "91f067042910a8fea11b76b3ddb6f138d87f9a06eb18257b95e40f5edf0074c0"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
@@ -815,7 +815,7 @@ targets = ["native"]
 branch = { block = 0, id = 1 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
+"src/community/accounting/enrollment.rs" = "b9d90d3839a683f090140b6007fceec68b3e7b57602ff1f72bfecead1aace0ad"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
@@ -827,7 +827,7 @@ targets = ["native"]
 branch = { block = 0, id = 1 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
+"src/community/accounting/enrollment.rs" = "b9d90d3839a683f090140b6007fceec68b3e7b57602ff1f72bfecead1aace0ad"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
@@ -839,7 +839,7 @@ targets = ["native"]
 branch = { block = 0, id = 1 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
+"src/community/accounting/enrollment.rs" = "b9d90d3839a683f090140b6007fceec68b3e7b57602ff1f72bfecead1aace0ad"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
@@ -851,7 +851,7 @@ targets = ["native"]
 branch = { block = 0, id = 1 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
+"src/community/accounting/enrollment.rs" = "b9d90d3839a683f090140b6007fceec68b3e7b57602ff1f72bfecead1aace0ad"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/settlement.rs"
@@ -910,7 +910,7 @@ branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
 "src/community/accounting/settlement/current.rs" = "ba6ce6cbed7e331cd2e2c04b7f769cd60562907ff2fd07564dda93a6f4cbabd8"
-"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
+"src/community/accounting/enrollment.rs" = "b9d90d3839a683f090140b6007fceec68b3e7b57602ff1f72bfecead1aace0ad"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/settlement/current.rs"
@@ -923,7 +923,7 @@ branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
 "src/community/accounting/settlement/current.rs" = "ba6ce6cbed7e331cd2e2c04b7f769cd60562907ff2fd07564dda93a6f4cbabd8"
-"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
+"src/community/accounting/enrollment.rs" = "b9d90d3839a683f090140b6007fceec68b3e7b57602ff1f72bfecead1aace0ad"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/settlement/current.rs"
@@ -936,7 +936,7 @@ branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
 "src/community/accounting/settlement/current.rs" = "ba6ce6cbed7e331cd2e2c04b7f769cd60562907ff2fd07564dda93a6f4cbabd8"
-"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
+"src/community/accounting/enrollment.rs" = "b9d90d3839a683f090140b6007fceec68b3e7b57602ff1f72bfecead1aace0ad"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/settlement/current.rs"
@@ -1063,7 +1063,7 @@ branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
 "src/community/accounting/publication.rs" = "5e133a0b6016ea20954ad21698fdecd1b4f196b3a26204efe1a47b92a7a20df2"
-"src/community/accounting.rs" = "94e064ca73f54d44be6166bc838bb1840524bfaa6280458d6873229ba4015523"
+"src/community/accounting.rs" = "e477c5c7315d3910a8bce5e4cb980ae5eef1dadc81bc11f7d9664067fce0f869"
 "src/community/accounting/settlement.rs" = "26154edad61eb223526b84b5c13eb09f0923da84f1ff31cc4ff573c0b37eb0ce"
 
 [[coverage.exclusions]]
@@ -1077,7 +1077,7 @@ branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
 "src/community/accounting/publication.rs" = "5e133a0b6016ea20954ad21698fdecd1b4f196b3a26204efe1a47b92a7a20df2"
-"src/community/accounting.rs" = "94e064ca73f54d44be6166bc838bb1840524bfaa6280458d6873229ba4015523"
+"src/community/accounting.rs" = "e477c5c7315d3910a8bce5e4cb980ae5eef1dadc81bc11f7d9664067fce0f869"
 "src/community/accounting/settlement.rs" = "26154edad61eb223526b84b5c13eb09f0923da84f1ff31cc4ff573c0b37eb0ce"
 
 [[coverage.exclusions]]
