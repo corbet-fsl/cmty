@@ -195,7 +195,8 @@ async fn a_member_update_asks_the_registry_lineage_of_the_entered_authority() {
         },
     };
     // The unsigned recipient is refused by the native owner, but only after the witness for the
-    // authorized device was asked of the entered authority.
+    // authorized device was asked of the entered authority. The refusal comes before the
+    // ledger's transaction, so it is certain (ACCOUNT-ERROR-RULING): Gate, not Reconcile.
     let result = f
         .engine
         .account(
@@ -205,7 +206,7 @@ async fn a_member_update_asks_the_registry_lineage_of_the_entered_authority() {
             session.clone(),
         )
         .await;
-    assert!(matches!(result, Err(Error::Reconcile)));
+    assert!(matches!(result, Err(Error::Gate)));
     f.engine
         .account_shutdown()
         .unwrap()

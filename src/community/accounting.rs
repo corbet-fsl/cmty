@@ -319,14 +319,34 @@ enum AccountKind {
     Extended,
 }
 
-/// A member account operation's failure. The ledger checks the request window
-/// before its transaction commits, so an expiry is a certain refusal, never a
-/// reconciliation case; every other owner failure may hide a committed effect.
-fn account_error(_: AccountKind, error: cgts::Error) -> Error {
+/// A member account operation's failure. A refusal is certain (Gate) only where it
+/// provably arises before any commit and is not transient: the ledger checks the
+/// request window before it commits (AccountExpired). Storage, verifier
+/// infrastructure and the clock fence could not check (Reconcile). A read writes
+/// nothing, so each of its ledger refusals is certain. A write commits last, so its
+/// refusals are certain too, except Replay, which may follow the member's own
+/// committed request. ApplyExtended certifies after its commit, so each of its
+/// ledger refusals may follow a commit (Reconcile).
+fn account_error(kind: AccountKind, error: cgts::Error) -> Error {
+    use cgts::cblc::Error as Ledger;
     match error {
         cgts::Error::Disabled => Error::AccountUnavailable,
-        cgts::Error::Account(cgts::cblc::Error::Expired) => Error::AccountExpired,
-        cgts::Error::Storage | cgts::Error::Account(_) => Error::Reconcile,
+        cgts::Error::Account(Ledger::Expired) => Error::AccountExpired,
+        cgts::Error::Storage
+        | cgts::Error::Account(Ledger::Storage | Ledger::CryptoProvider | Ledger::ClockRollback) => {
+            Error::Reconcile
+        }
+        cgts::Error::Account(Ledger::Replay) if kind == AccountKind::Read => Error::Gate,
+        cgts::Error::Account(
+            Ledger::Admission
+            | Ledger::Signature
+            | Ledger::InvalidInput
+            | Ledger::PolicyMismatch
+            | Ledger::Capacity
+            | Ledger::NoAllowance
+            | Ledger::UnsupportedCapability,
+        ) if kind != AccountKind::Extended => Error::Gate,
+        cgts::Error::Account(_) => Error::Reconcile,
         _ => Error::Gate,
     }
 }
@@ -444,7 +464,7 @@ mod account_error_tests {
         }
         // Writes commit last: their refusals are certain, but a Replay may follow the
         // member's own committed request.
-        for refused in definite.iter().cloned() {
+        for refused in definite.iter() {
             assert_eq!(
                 account_error(Write, cgts::Error::Account(refused.clone())),
                 Error::Gate,
