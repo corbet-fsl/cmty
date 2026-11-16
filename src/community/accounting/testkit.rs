@@ -104,8 +104,5 @@ pub async fn grant(f: &mut support::Fixture<crate::storage::LibsqlStorage>) -> A
         )
         .await
         .unwrap();
-    let Outcome::Issued(issued) = outcome else {
-        panic!("actual passport admission and Policy grant")
-    };
-    issued.account.unwrap()
+    support::issued_credential(outcome).account.unwrap()
 }

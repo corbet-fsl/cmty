@@ -839,3 +839,19 @@ pub async fn fixture_validity(
     )
     .await
 }
+
+/// The issued credential of an admission outcome (a refusal or veto is a test failure).
+pub fn issued_credential(outcome: Outcome) -> Box<IssuedCredential> {
+    match outcome {
+        Outcome::Issued(value) => value,
+        _ => panic!("expected a credential"),
+    }
+}
+
+/// Run one corrupting statement against the community's tables (a failing statement is a test
+/// failure). Lives here, outside the measured source, with the other fixture failure arms.
+pub async fn run_sql(db: &crlt::Community, sql: &str) {
+    if let Err(error) = db.execute(sql, ()).await {
+        panic!("{sql}: {error:?}");
+    }
+}

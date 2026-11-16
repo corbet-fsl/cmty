@@ -83,9 +83,7 @@ async fn corrupted(sql: String) -> std::result::Result<(), cgts::cblc::Error> {
     let world = world().await;
     let db = world.db.community("example").unwrap();
     let authority = captured(&world.engine).await;
-    if let Err(error) = db.execute(&sql, ()).await {
-        panic!("{sql}: {error:?}");
-    }
+    kit::support::run_sql(&db, &sql).await;
     blocking(move || authority.check(NOW)).await
 }
 
