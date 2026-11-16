@@ -373,3 +373,5 @@ async fn scheduled_boundary_crossed_inside_publisher_reads_refuses_commit() {
     assert!(jumped);
     assert!(matches!(result, Err(Error::Reconcile)));
 }
+#[path = "enrollment/gaps.rs"]
+mod gaps;

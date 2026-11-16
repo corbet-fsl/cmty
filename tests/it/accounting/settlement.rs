@@ -381,3 +381,5 @@ async fn scheduled_boundary_crossed_inside_daily_owner_reads_refuses_commit() {
     assert!(jumped);
     assert!(matches!(result, Err(Error::Reconcile)));
 }
+#[path = "settlement/gaps.rs"]
+mod gaps;
