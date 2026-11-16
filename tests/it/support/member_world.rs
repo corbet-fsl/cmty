@@ -49,8 +49,16 @@ impl MemberWorld {
         let read = |name: &str| -> Value {
             let bytes = std::fs::read(dir.join(name)).unwrap_or_else(|e| panic!("{name}: {e}"));
             let pinned = &manifest["files"][name];
-            assert_eq!(hex_sha256(&bytes), pinned["sha256"].as_str().unwrap(), "{name}");
-            assert_eq!(bytes.len() as u64, pinned["bytes"].as_u64().unwrap(), "{name}");
+            assert_eq!(
+                hex_sha256(&bytes),
+                pinned["sha256"].as_str().unwrap(),
+                "{name}"
+            );
+            assert_eq!(
+                bytes.len() as u64,
+                pinned["bytes"].as_u64().unwrap(),
+                "{name}"
+            );
             serde_json::from_slice(&bytes).unwrap()
         };
         Self {
