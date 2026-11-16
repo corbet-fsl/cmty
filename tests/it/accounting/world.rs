@@ -49,17 +49,9 @@ fn artifacts(world: &MemberWorld) -> ExtensionArtifacts {
         .unwrap()
         .join("record/setup");
     let read = |path: PathBuf| std::fs::read(&path).unwrap_or_else(|e| panic!("{path:?}: {e}"));
-    let srs = |name: &str| {
-        let bytes = read(setup.join(name));
-        assert_eq!(
-            sha(&bytes),
-            world.manifest["files"][format!("setup/{name}")]["sha256"]
-                .as_str()
-                .unwrap(),
-            "the SRS differs from the one the member world was proved with"
-        );
-        bytes
-    };
+    // member-world.json pins the SRS the world was proved with.
+    world.check_setup(&setup);
+    let srs = |name: &str| read(setup.join(name));
     let pinned = |name: &str| {
         let bytes = read(world.dir.join(name));
         assert_eq!(

@@ -10,7 +10,7 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 
-pub const WORLD_DIGEST: &str = "cb8c883d2082a56bc983ac7a7c03f9a756fec0b3f42cd7c5ec13df419ee0c85d";
+pub const WORLD_DIGEST: &str = "2e4ddf1c40a244d151eb32338138674445b6a60a5f1d60e9070fb8c1786408e7";
 
 pub struct MemberWorld {
     pub dir: PathBuf,
