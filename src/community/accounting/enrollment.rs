@@ -358,3 +358,6 @@ fn same_expectation(a: &cgts::EnrollmentExpected, b: &cgts::EnrollmentExpected) 
         && a.policy_epoch == b.policy_epoch
         && a.passport_policy_digest == b.passport_policy_digest
 }
+
+#[cfg(test)]
+mod tests;

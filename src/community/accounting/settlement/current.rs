@@ -166,3 +166,6 @@ impl<R: crbk::Storage, P: cplc::Storage, K: csgn::Store> Current<R, P, K> {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests;

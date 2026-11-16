@@ -11,6 +11,8 @@ mod cuts;
 mod history;
 #[path = "enrollment/native.rs"]
 pub(super) mod native;
+#[path = "enrollment/rows.rs"]
+mod rows;
 #[path = "enrollment/succession.rs"]
 mod succession;
 

@@ -389,3 +389,5 @@ async fn scheduled_boundary_crossed_inside_daily_owner_reads_refuses_commit() {
 }
 #[path = "settlement/gaps.rs"]
 mod gaps;
+#[path = "settlement/rows.rs"]
+mod rows;
