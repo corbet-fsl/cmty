@@ -229,6 +229,8 @@ pub fn rulebook() -> crbk::Rulebook {
     for (level, name, provider) in [
         (crbk::GateLevel::Global, "global-test", PASSPORT_PROVIDER),
         (crbk::GateLevel::Community, "dev-test", "test-only"),
+        // The founder's voucher step is enabled for every fixture community.
+        (crbk::GateLevel::Community, "cvch", "local"),
     ] {
         for key in [
             crbk::gate_key(level, name),
