@@ -61,7 +61,11 @@ python3 .github/check-first-party.py
 echo "STAGE: coverage"
 # One instrumented execution on the nightly toolchain; the [coverage] table of .ci/ccid.toml
 # holds the flags, the approved exclusions and the gates (100% lines and branches).
-ccid coverage run
+# The real-owner integration tests build very large async frames; only under llvm-cov
+# instrumentation (history.rs original_public_lookup..., enrollment/gaps.rs historical_read...)
+# do they overflow the default 2 MiB thread stack, so the larger stack is scoped to this leg and
+# the plain `cargo test` above keeps the default.
+RUST_MIN_STACK=33554432 ccid coverage run
 echo "STAGE: coverage-soft"
 python3 .github/check-coverage.py coverage.json || true
 cp coverage.json coverage.lcov coverage.txt "$ARTIFACT_ROOT/"
