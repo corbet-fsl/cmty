@@ -312,6 +312,13 @@ fn account_error(error: cgts::Error) -> Error {
     }
 }
 
+fn host_error(error: cgts::Error) -> Error {
+    match error {
+        cgts::Error::Disabled => Error::AccountUnavailable,
+        _ => Error::Reconcile,
+    }
+}
+
 #[cfg(test)]
 mod account_error_tests {
     use super::*;
@@ -334,12 +341,5 @@ mod account_error_tests {
             Error::AccountUnavailable
         );
         assert_eq!(account_error(cgts::Error::Refused), Error::Gate);
-    }
-}
-
-fn host_error(error: cgts::Error) -> Error {
-    match error {
-        cgts::Error::Disabled => Error::AccountUnavailable,
-        _ => Error::Reconcile,
     }
 }
