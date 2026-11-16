@@ -495,7 +495,13 @@ async fn transient_gates_run_through_cgts_and_do_not_become_reusable_facts() {
             &mut rng,
             &challenge,
             &proof,
-            f.admission(),
+            Admission {
+                authentication: &f.auth.authentication,
+                devices: &DEVICES,
+                lease: crgs::YearMonth::new(2027, 9).unwrap(),
+                session: &f.session,
+                creation: None,
+            },
             NOW,
             async |gates, context| Ok(vec![gates.run(context, &gate, &()).await?]),
         )
@@ -1595,7 +1601,13 @@ async fn finish_vetoes_transient_gate_refusal() {
             &mut rng,
             &challenge,
             &proof,
-            f.admission(),
+            Admission {
+                authentication: &f.auth.authentication,
+                devices: &DEVICES,
+                lease: crgs::YearMonth::new(2027, 9).unwrap(),
+                session: &f.session,
+                creation: None,
+            },
             NOW,
             async |_, _| Err::<Vec<cgts::CheckedGate>, cgts::Error>(cgts::Error::Vetoed),
         )
@@ -1843,7 +1855,13 @@ async fn finish_vetoes_gate_check_after_transient_legal_record() {
             &mut rng,
             &challenge,
             &proof,
-            f.admission(),
+            Admission {
+                authentication: &f.auth.authentication,
+                devices: &DEVICES,
+                lease: crgs::YearMonth::new(2027, 9).unwrap(),
+                session: &f.session,
+                creation: None,
+            },
             NOW,
             async move |_, _| {
                 let order = clbs::Order {
@@ -2626,4 +2644,55 @@ async fn initial_registration_binds_the_public_seed_through_the_membership() {
         .await
         .unwrap();
     let _ = pending;
+}
+
+/// Finish an admission while the trusted clock jumps past every deadline after
+/// `reads` reads: the owner operation crosses its commit cut.
+async fn finish_with_clock_jump(reads: i64, lapsing: bool) -> Result<()> {
+    let mut f = fixture(EXPIRY, EXPIRY).await;
+    if lapsing {
+        issued(f.issue().await);
+        f.withdraw().await;
+    }
+    let (challenge, proof) = f.proof().await;
+    f.clock
+        .0
+        .store(jump_after(reads), std::sync::atomic::Ordering::SeqCst);
+    f.engine
+        .finish(
+            &mut f.rng,
+            &challenge,
+            &proof,
+            Admission {
+                authentication: &f.auth.authentication,
+                devices: &DEVICES,
+                lease: crgs::YearMonth::new(2027, 9).unwrap(),
+                session: &f.session,
+                creation: None,
+            },
+            NOW,
+        )
+        .await
+        .map(|_| ())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_clock_crossing_the_cut_inside_admission_is_an_uncertain_outcome() {
+    // Early crossings are certain membership refusals; the crossing inside the
+    // committing owner operation is uncertain: Reconcile, never a plain refusal.
+    for reads in 1..8 {
+        assert!(finish_with_clock_jump(reads, false).await.is_err());
+    }
+    assert_eq!(
+        finish_with_clock_jump(8, false).await,
+        Err(Error::Reconcile)
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_clock_crossing_the_cut_inside_a_lapse_is_an_uncertain_outcome() {
+    for reads in 1..7 {
+        assert!(finish_with_clock_jump(reads, true).await.is_err());
+    }
+    assert_eq!(finish_with_clock_jump(7, true).await, Err(Error::Reconcile));
 }

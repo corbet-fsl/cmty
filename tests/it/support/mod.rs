@@ -39,9 +39,25 @@ pub fn scope() -> CommunityId {
 
 #[derive(Clone)]
 pub struct Clock(pub Arc<AtomicI64>);
+/// A clock holding `-n` reads `NOW` for `n - 1` more reads and then jumps `CLOCK_JUMP`
+/// seconds ahead for good: the trusted clock crossing a deadline inside one
+/// owner operation, as the settlement tests do with their own hook.
+pub const CLOCK_JUMP: i64 = 10 * 365 * 86_400;
+pub fn jump_after(reads: i64) -> i64 {
+    -reads
+}
 impl clbs::Clock for Clock {
     fn now(&self) -> clbs::Result<i64> {
-        Ok(self.0.load(Ordering::SeqCst))
+        let value = self.0.load(Ordering::SeqCst);
+        if value < 0 {
+            if value < -1 {
+                self.0.store(value + 1, Ordering::SeqCst);
+                return Ok(NOW as i64);
+            }
+            self.0.store(NOW as i64 + CLOCK_JUMP, Ordering::SeqCst);
+            return Ok(NOW as i64 + CLOCK_JUMP);
+        }
+        Ok(value)
     }
 }
 
