@@ -27,7 +27,7 @@ Approved by the manager on 2026-11-16, unreachable by type:
 
 - `src/community/accounting.rs:95` (`_ => Error::Storage` in `account_shutdown`):
   `cgts::Gatekeeper::account_shutdown` returns an error only as `Error::Disabled`.
-- `src/community/accounting.rs:243` (`_ => return Err(Error::Reconcile)` in
+- `src/community/accounting.rs:245` (`_ => return Err(Error::Reconcile)` in
   `publish_account`): the host account owner answers each publication request only with
   its matching response.
 

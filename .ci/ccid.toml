@@ -55,18 +55,18 @@ evidence = "docs/COVERAGE.md#approved-exclusions"
 targets = ["native"]
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting.rs" = "bbd1da36ed3947d8f310ca22099c93f871dbf5e893fedc8dd281d38a63107b99"
+"src/community/accounting.rs" = "c468f27e733881c0cdf2014bbf312304c5c2d8e07286622b4244dbc0036e0c91"
 
 [[coverage.exclusions]]
 file = "src/community/accounting.rs"
-line = 243
+line = 245
 source = '_ => return Err(Error::Reconcile),'
 reason = "cgts account_host answers HostRequest::PublishRecord only with HostResponse::Record and HostRequest::VerifierMaterial only with HostResponse::VerifierMaterial (src/account.rs), and kind selects the request, so the (kind, response) pairs of the other arm cannot occur. Approved by the manager on 2026-11-16: unreachable by type."
 evidence = "docs/COVERAGE.md#approved-exclusions"
 targets = ["native"]
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting.rs" = "bbd1da36ed3947d8f310ca22099c93f871dbf5e893fedc8dd281d38a63107b99"
+"src/community/accounting.rs" = "c468f27e733881c0cdf2014bbf312304c5c2d8e07286622b4244dbc0036e0c91"
 
 # Unreachable defensive guards ruled U by the independent arbiter (opus-review-revslot UNREACHABLE-RULING.md), proofs in each reason.
 
@@ -1063,7 +1063,7 @@ branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
 "src/community/accounting/publication.rs" = "b0572027c943109ea3c1ff619b41a399f30dcaf1b676b7f390b566c137994ed1"
-"src/community/accounting.rs" = "bbd1da36ed3947d8f310ca22099c93f871dbf5e893fedc8dd281d38a63107b99"
+"src/community/accounting.rs" = "c468f27e733881c0cdf2014bbf312304c5c2d8e07286622b4244dbc0036e0c91"
 "src/community/accounting/settlement.rs" = "de657d6c72fb982303b9ae34a7d1356aab89c2aa1a244c29a79d1f8e2898ee66"
 
 [[coverage.exclusions]]
@@ -1077,7 +1077,7 @@ branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
 "src/community/accounting/publication.rs" = "b0572027c943109ea3c1ff619b41a399f30dcaf1b676b7f390b566c137994ed1"
-"src/community/accounting.rs" = "bbd1da36ed3947d8f310ca22099c93f871dbf5e893fedc8dd281d38a63107b99"
+"src/community/accounting.rs" = "c468f27e733881c0cdf2014bbf312304c5c2d8e07286622b4244dbc0036e0c91"
 "src/community/accounting/settlement.rs" = "de657d6c72fb982303b9ae34a7d1356aab89c2aa1a244c29a79d1f8e2898ee66"
 
 [[coverage.exclusions]]
