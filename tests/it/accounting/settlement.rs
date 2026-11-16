@@ -18,10 +18,10 @@ mod native;
 
 const REALM: &str = "community-example";
 const AT: u64 = 114;
-const PERIOD_KEY: &str = "record/window";
-const QUOTA_KEY: &str = "outcomes/allowance";
+pub(super) const PERIOD_KEY: &str = "record/window";
+pub(super) const QUOTA_KEY: &str = "outcomes/allowance";
 
-type Host = Community<
+pub(super) type Host = Community<
     cmty::storage::LibsqlStorage,
     cmbr::LibsqlStorage,
     Authority,
@@ -35,7 +35,7 @@ type Host = Community<
 
 // The actual SQL owner still performs every CAS. This bounded test boundary
 // advances the SAME trusted clock only after the awaited real Balance write.
-struct PublicationStore {
+pub(super) struct PublicationStore {
     inner: cplc::LibsqlStore,
     clock: Clock,
     late: Arc<AtomicBool>,
@@ -73,18 +73,18 @@ impl cplc::Storage for PublicationStore {
     }
 }
 
-struct Fixture {
-    host: Host,
-    clock: Clock,
-    store: MemoryStore,
-    late: Arc<AtomicBool>,
-    advanced: Arc<AtomicBool>,
+pub(super) struct Fixture {
+    pub(super) host: Host,
+    pub(super) clock: Clock,
+    pub(super) store: MemoryStore,
+    pub(super) late: Arc<AtomicBool>,
+    pub(super) advanced: Arc<AtomicBool>,
     // Set whenever the native ledger samples its decision clock.
-    sampled: Arc<AtomicBool>,
-    _db: crlt::Db,
-    _directory: tempfile::TempDir,
+    pub(super) sampled: Arc<AtomicBool>,
+    pub(super) _db: crlt::Db,
+    pub(super) _directory: tempfile::TempDir,
 }
-async fn fixture() -> Fixture {
+pub(super) async fn fixture() -> Fixture {
     fixture_until(2000).await
 }
 async fn fixture_until(valid_until: u64) -> Fixture {
@@ -222,7 +222,7 @@ async fn fixture_until(valid_until: u64) -> Fixture {
     }
 }
 
-fn issuer() -> (SettlementConfig, SettlementIssuer) {
+pub(super) fn issuer() -> (SettlementConfig, SettlementIssuer) {
     let rsa = Rsa::generate(3072).unwrap();
     let raw = Zeroizing::new(rsa.private_key_to_der().unwrap());
     let config: SettlementConfig = serde_json::from_value(json!({
@@ -236,7 +236,7 @@ fn issuer() -> (SettlementConfig, SettlementIssuer) {
     let issuer = SettlementIssuer::from_pkcs1_der(config.epoch.clone(), &raw).unwrap();
     (config, issuer)
 }
-fn clock(clock: Clock) -> Arc<dyn Fn() -> u64 + Send + Sync> {
+pub(super) fn clock(clock: Clock) -> Arc<dyn Fn() -> u64 + Send + Sync> {
     Arc::new(move || clbs::Clock::now(&clock).unwrap() as u64)
 }
 fn snapshot(store: &mut MemoryStore) -> Vec<(Vec<u8>, Value)> {

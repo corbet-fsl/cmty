@@ -107,3 +107,16 @@ async fn certificate_result_carries_actual_owner_completion_instead_of_supplied_
     )
     .unwrap();
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn certificate_completed_before_its_requested_instant_is_refused() {
+    let f = fixture(EXPIRY, EXPIRY).await;
+    // The membership clock still reads NOW, so the completed check precedes
+    // the instant the caller issued the certificate at.
+    assert!(matches!(
+        f.engine
+            .passkey_certificate(&f.auth.authentication, NOW + 1000)
+            .await,
+        Err(Error::Policy)
+    ));
+}

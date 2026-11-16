@@ -2,6 +2,8 @@
 //! These tests do not install a native account service or claim proof acceptance.
 #[path = "accounting/enrollment.rs"]
 mod enrollment;
+#[path = "accounting/host.rs"]
+mod host;
 #[path = "accounting/settlement.rs"]
 mod settlement;
 use crate::support::*;
