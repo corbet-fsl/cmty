@@ -316,20 +316,33 @@ where
     })
 }
 
-/// A Policy owner read inside the commit decision or `current_enrollment`: every
-/// failure is a Policy refusal.
-fn policy_fault(_: cplc::Error) -> Error {
-    Error::Policy
+/// A Policy owner read inside the commit decision or `current_enrollment`. A
+/// storage failure means the owner could not be checked ("a remote commit outcome
+/// may be unknown"), not that it refused: Storage. Every other failure refuses.
+fn policy_fault(error: cplc::Error) -> Error {
+    match error {
+        cplc::Error::Storage => Error::Storage,
+        _ => Error::Policy,
+    }
 }
 
-/// A member owner read inside the commit decision: [`member_error`]'s classes.
+/// A member owner read inside the commit decision. Failed infrastructure
+/// (Unavailable) or another writer on the same row (Busy) means the member could
+/// not be checked: Storage. Every other failure keeps [`member_error`]'s refusal.
 fn member_fault(error: cmbr::Error) -> Error {
-    member_error(error)
+    match error {
+        cmbr::Error::Unavailable | cmbr::Error::Busy => Error::Storage,
+        _ => member_error(error),
+    }
 }
 
-/// The commit decision's failure as cblc sees it: every failure refuses.
-fn decision_error(_: Error) -> cgts::cblc::Error {
-    cgts::cblc::Error::Admission
+/// The commit decision's failure as cblc sees it: an owner that could not be
+/// checked is storage (an unknown outcome); every other failure refuses.
+fn decision_error(error: Error) -> cgts::cblc::Error {
+    match error {
+        Error::Storage => cgts::cblc::Error::Storage,
+        _ => cgts::cblc::Error::Admission,
+    }
 }
 
 #[cfg(test)]
