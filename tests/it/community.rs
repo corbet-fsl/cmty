@@ -2696,3 +2696,77 @@ async fn a_clock_crossing_the_cut_inside_a_lapse_is_an_uncertain_outcome() {
     }
     assert_eq!(finish_with_clock_jump(7, true).await, Err(Error::Reconcile));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn constructor_rejects_a_membership_or_gate_store_of_another_community() {
+    for foreign_membership in [true, false] {
+        let directory = tempfile::tempdir().unwrap();
+        let db = open(
+            &format!("file://{}", directory.path().join("community.db").display()),
+            "",
+        )
+        .await;
+        let clock = Clock(Arc::new(AtomicI64::new(NOW as i64)));
+        let mut rng = StdRng::seed_from_u64(42);
+        let holder = passport(&mut rng, EXPIRY).await;
+        let (policy, _) = policies(&db, rulebook()).await;
+        let (membership, gates) = if foreign_membership {
+            (members_in(&db, clock, "other"), gates(&db))
+        } else {
+            (members(&db, clock), gates_in(&db, "other"))
+        };
+        let attempt = Community::new(
+            storage::LibsqlStorage::new(&db, scope(), 32).unwrap(),
+            vec![holder.issuer().clone()],
+            Parts {
+                membership,
+                gates,
+                policy,
+            },
+            config(EXPIRY, EXPIRY),
+        );
+        assert!(matches!(attempt, Err(Error::Scope)));
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn verification_refuses_an_early_or_foreign_challenge() {
+    let mut f = fixture(EXPIRY, EXPIRY).await;
+    let (challenge, proof) = f.proof().await;
+    // Before the challenge was valid.
+    assert!(matches!(
+        f.engine
+            .verify(&mut f.rng, &challenge, &proof, NOW - 1)
+            .await,
+        Err(Error::Passport)
+    ));
+    // A challenge issued for another community.
+    let (foreign, _verified, _db, _directory) = Box::pin(foreign_material()).await;
+    assert!(matches!(
+        f.engine.verify(&mut f.rng, &foreign, &proof, NOW).await,
+        Err(Error::Passport)
+    ));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn admission_without_any_device_key_is_refused_before_commit() {
+    let mut f = fixture(EXPIRY, EXPIRY).await;
+    let (challenge, proof) = f.proof().await;
+    let result = f
+        .engine
+        .finish(
+            &mut f.rng,
+            &challenge,
+            &proof,
+            Admission {
+                authentication: &f.auth.authentication,
+                devices: &[],
+                lease: crgs::YearMonth::new(2027, 9).unwrap(),
+                session: &f.session,
+                creation: None,
+            },
+            NOW,
+        )
+        .await;
+    assert!(matches!(result, Err(Error::Membership)));
+}
