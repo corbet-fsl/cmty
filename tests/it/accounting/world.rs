@@ -547,3 +547,130 @@ async fn the_member_world_deposit_stages_under_daily_settlement() {
         status
     );
 }
+
+/// One pin change of the member world through the installed native owner, with the trusted
+/// host clock `clock`, the session ending at `until` and `before` run on the engine just before.
+async fn world_pin_change(
+    clock: impl Fn() -> u64 + Send + Sync,
+    until: u64,
+    membership_clock: Option<i64>,
+    schedule: bool,
+) -> cmty::Result<cmbr::Pin> {
+    let world = Arc::new(MemberWorld::load());
+    let f = crate::support::fixture(EXPIRY, EXPIRY).await;
+    let spend = &world.world["pinChange"];
+    let subject = f.passport.pseudonym(&scope()).to_hex();
+    let (service, owner_clock, _, _) = world_owner(world.clone(), false, Vec::new()).await;
+    let accepted = world.pin_spend["acceptance"]["acceptedAt"]
+        .as_u64()
+        .unwrap();
+    owner_clock.store(accepted + 1, Ordering::SeqCst);
+    let engine = f.engine.with_account_service(service).await.ok().unwrap();
+    let field = spend["change"]["field"].as_str().unwrap();
+    let expected = engine
+        .membership()
+        .get_pin(&f.auth.authentication, field)
+        .await
+        .unwrap()
+        .unwrap();
+    let replacement = cmbr::PinV2::seal(
+        &cpns::FingerprintContext {
+            community: "example",
+            member: &subject,
+            field,
+        },
+        b"false",
+        &cpns::Salt::from_bytes(vec![11; 32]).unwrap(),
+    );
+    let evidence = std::fs::read(world.dir.join("pin-spend.json")).unwrap();
+    if schedule {
+        let mut rules = f.rules.clone();
+        crbk::RecordEpochSettings::define(&mut rules, "record/window").unwrap();
+        engine
+            .policy()
+            .lock()
+            .await
+            .schedule_rules(
+                Some(1),
+                crbk::Change {
+                    rulebook: rules,
+                    announced_at: NOW as i64,
+                    effective_at: (NOW + 50) as i64,
+                    notice_seconds: 0,
+                    policy_epoch: 2,
+                },
+            )
+            .await
+            .unwrap();
+    }
+    if let Some(reads) = membership_clock {
+        f.clock
+            .0
+            .store(crate::support::jump_after(reads), Ordering::SeqCst);
+    }
+    engine
+        .change_pin(
+            &f.auth.authentication,
+            PinChange {
+                field,
+                expected,
+                replacement: &replacement,
+                evidence: &evidence,
+            },
+            until,
+            clock,
+        )
+        .await
+}
+
+/// The trusted host clock: `reads` reads at `NOW + 1`, then `later`.
+fn clock_after(reads: u64, later: u64) -> impl Fn() -> u64 + Send + Sync {
+    let ticks = AtomicU64::new(0);
+    move || {
+        if ticks.fetch_add(1, Ordering::SeqCst) < reads {
+            NOW + 1
+        } else {
+            later
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_pin_change_whose_policy_or_deadline_moves_inside_it_is_refused_or_uncertain() {
+    // A scheduled rulebook activating while the owner verifies: Policy changed, nothing
+    // committed by the membership.
+    assert_eq!(
+        world_pin_change(clock_after(5, NOW + 60), NOW + 200, None, true).await,
+        Err(Error::Policy)
+    );
+    // The session ends right after the owner's answer, before the membership commit.
+    assert_eq!(
+        world_pin_change(clock_after(6, NOW + 100), NOW + 100, None, false).await,
+        Err(Error::Time)
+    );
+    // The session ends right after the membership commit: the pin may have changed.
+    assert_eq!(
+        world_pin_change(clock_after(7, NOW + 100), NOW + 100, None, false).await,
+        Err(Error::Reconcile)
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_membership_clock_crossing_the_cut_inside_a_pin_change_is_uncertain() {
+    // Early crossings are certain membership refusals (the membership refuses to prepare);
+    // the crossing inside the committing step is uncertain: the pin may have changed.
+    for reads in [1, 7] {
+        assert_eq!(
+            world_pin_change(|| NOW + 1, NOW + 100, Some(reads), false)
+                .await
+                .map(|_| ()),
+            Err(Error::Membership)
+        );
+    }
+    assert_eq!(
+        world_pin_change(|| NOW + 1, NOW + 100, Some(8), false)
+            .await
+            .map(|_| ()),
+        Err(Error::Reconcile)
+    );
+}
