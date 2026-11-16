@@ -19,6 +19,7 @@ pub mod softtoken;
 pub use softtoken::SoftwareToken;
 
 mod creation;
+pub mod member_world;
 // Each test binary uses a different subset of the shared fixtures.
 #[allow(unused_imports)]
 pub use creation::{Session, bootstrap, bootstrap_with, creation_invitation};
