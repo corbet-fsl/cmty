@@ -319,25 +319,28 @@ mod pin_change {
                 .await,
             Err(Error::Time)
         ));
-        // A session that ends between two reads of the host clock.
-        let ticks = AtomicU64::new(0);
-        assert!(matches!(
-            f.engine
-                .change_pin(
-                    &f.auth.authentication,
-                    change("restricted-field", expected),
-                    NOW + 5,
-                    move || {
-                        if ticks.fetch_add(1, Ordering::SeqCst) < 4 {
-                            NOW
-                        } else {
-                            NOW + 5
+        // A session that ends between two reads of the host clock, at each read after
+        // the schema check (before the membership prepares, and after it).
+        for reads_before_end in [3, 4] {
+            let ticks = AtomicU64::new(0);
+            assert!(matches!(
+                f.engine
+                    .change_pin(
+                        &f.auth.authentication,
+                        change("restricted-field", expected),
+                        NOW + 5,
+                        move || {
+                            if ticks.fetch_add(1, Ordering::SeqCst) < reads_before_end {
+                                NOW
+                            } else {
+                                NOW + 5
+                            }
                         }
-                    }
-                )
-                .await,
-            Err(Error::Time)
-        ));
+                    )
+                    .await,
+                Err(Error::Time)
+            ));
+        }
         // A replacement sealed for another field is refused by the membership.
         let foreign = sealed(&f, "another-field", b"false");
         assert!(matches!(
