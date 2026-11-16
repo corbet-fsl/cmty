@@ -8,6 +8,8 @@ mod enrollment;
 mod host;
 #[path = "accounting/settlement.rs"]
 mod settlement;
+#[path = "accounting/world.rs"]
+mod world;
 use crate::support::*;
 use cmty::{
     cgts::cblc::{accounting::*, accounting_ledger::*, accounting_service::*, admission::*},

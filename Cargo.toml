@@ -32,6 +32,8 @@ thiserror = "2"
 
 [dev-dependencies]
 cvch = { git = "https://git.corbet.ch/corbet-libre/cvch.git", branch = "main" }
+# The member-world staging test blinds its own settlement token (tests/it/accounting/world.rs).
+cmbl = { git = "https://git.corbet.ch/corbet-libre/cmbl.git", branch = "main" }
 cgbl = { git = "https://git.corbet.ch/corbet-fsl/cgbl.git", branch = "main" }
 cnrl = { git = "https://git.corbet.ch/corbet-libre/cnrl.git", branch = "main" }
 cgrd = { git = "https://git.corbet.ch/corbet-libre/cgrd.git", branch = "main" }

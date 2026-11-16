@@ -1,0 +1,554 @@
+//! Replay of the retained native member world (`tests/fixtures/member-world`, produced by
+//! cblc `.ci/member-world.sh` with the real prover) through the real combined owner: a ledger
+//! built from the capture's own policy, artifacts, activation, enrollment root and certificate
+//! issuer; the capture's signed genesis and recipient requests replayed through the account
+//! service; then the success paths of the owner. Nothing here is proved, signed for a proof or
+//! fabricated: the only keys made here are the fixture's Policy grants and daily settlement key.
+use super::*;
+use crate::support::member_world::MemberWorld;
+use cmty::cgts::cblc::{
+    artifacts::{ArtifactBytes, ExtensionArtifacts, NativeVerifierOptions},
+    extensions::{Deposit, EXTENSION_PROOF_BYTES, ExtendedUpdate, ExtensionActivation},
+    settlement::{
+        SettlementConfig, SettlementPassRequest, SettlementStatus, SettlementSubmission,
+        deposit_digest, settlement_pass_request_bytes,
+    },
+    storage::MemoryStore,
+    verification::{ExtensionLimits, NativeExtensionVerifier},
+};
+use data_encoding::HEXLOWER;
+use openssl::rsa::Rsa;
+use serde_json::Value;
+use std::{
+    num::NonZeroUsize,
+    path::PathBuf,
+    sync::atomic::{AtomicU64, Ordering},
+    time::Duration,
+};
+
+const RECORD_KEY: &str = "record/window";
+/// The capture's daily settlement shares the record period (its cuts are the record epochs).
+const PERIOD: u64 = 100;
+const INCARNATION: &str = "member-world-replay";
+
+fn sha(bytes: &[u8]) -> String {
+    HEXLOWER.encode(&Sha256::digest(bytes))
+}
+
+/// The capture's extension group. The SRS is not stored with the capture: it is the one of the
+/// setup lock, read where the other native tests read it, and member-world.json pins it.
+fn artifacts(world: &MemberWorld) -> ExtensionArtifacts {
+    let account = PathBuf::from(
+        std::env::var_os("CBLC_PROOF_DIRECTORY")
+            .expect("member world tests read the setup-lock SRS beside the native fixtures"),
+    );
+    let setup = account
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .join("record/setup");
+    let read = |path: PathBuf| std::fs::read(&path).unwrap_or_else(|e| panic!("{path:?}: {e}"));
+    let srs = |name: &str| {
+        let bytes = read(setup.join(name));
+        assert_eq!(
+            sha(&bytes),
+            world.manifest["files"][format!("setup/{name}")]["sha256"]
+                .as_str()
+                .unwrap(),
+            "the SRS differs from the one the member world was proved with"
+        );
+        bytes
+    };
+    let pinned = |name: &str| {
+        let bytes = read(world.dir.join(name));
+        assert_eq!(
+            sha(&bytes),
+            world.manifest["files"][name]["sha256"].as_str().unwrap(),
+            "{name}"
+        );
+        bytes
+    };
+    let (g1, g2) = (srs("g1.dat"), srs("g2.dat"));
+    let (manifest, circuits, keys) = (
+        pinned("manifest.json"),
+        pinned("circuits.json"),
+        pinned("keys.json"),
+    );
+    ExtensionArtifacts::authenticate(ArtifactBytes {
+        manifest: &manifest,
+        manifest_sha256: HEXLOWER
+            .decode(
+                world.manifest["manifestSha256"]
+                    .as_str()
+                    .unwrap()
+                    .as_bytes(),
+            )
+            .unwrap()
+            .try_into()
+            .unwrap(),
+        circuit: &circuits,
+        keys: &keys,
+        srs_g1: &g1,
+        srs_g2: &g2,
+    })
+    .unwrap()
+}
+
+/// The capture's fixture Policy (key seed [1; 32], active 100 s before NOW), which signs the
+/// grants of the replayed requests exactly as the producing issuer did.
+struct Grants {
+    signer: csgn::Signer,
+    issued_at: u64,
+}
+impl Grants {
+    fn new(now: u64) -> Self {
+        let issued_at = now - 100;
+        Self {
+            signer: csgn::Signer::new(
+                "example",
+                csgn::SecretKey::from_seed(&mut [1; 32]),
+                issued_at,
+                30 * 86_400,
+            )
+            .unwrap(),
+            issued_at,
+        }
+    }
+    fn trust(&self) -> AdmissionTrust {
+        AdmissionTrust {
+            community_id: "example".into(),
+            policy_digest: B64.encode(&[3; 32]),
+            policy_keys: self.signer.key_ring().clone(),
+        }
+    }
+    /// The member's grant and device authorization for the device that signed `chat`.
+    fn member(
+        &mut self,
+        member: &Value,
+        chat: &str,
+        until: u64,
+    ) -> ([u8; 48], AdmissionGrant, DeviceAuthorization) {
+        let pseudonym: [u8; 48] = HEXLOWER
+            .decode(member["pseudonym"].as_str().unwrap().as_bytes())
+            .unwrap()
+            .try_into()
+            .unwrap();
+        let member_id = B64.encode(&Sha256::digest(pseudonym));
+        let mut grant = AdmissionGrant {
+            version: 3,
+            issuer_key_id: policy_key_id(
+                &SigningKey::from_bytes(&[1; 32]).verifying_key().to_bytes(),
+            ),
+            community_id: "example".into(),
+            member_id: member_id.clone(),
+            pseudonym: HEXLOWER.encode(&pseudonym),
+            chat_public_key: chat.into(),
+            policy_digest: B64.encode(&[3; 32]),
+            policy_epoch: 1,
+            passport_policy_digest: B64.encode(&[10; 32]),
+            issued_at: self.issued_at,
+            expires_at: until,
+            signature: String::new(),
+        };
+        grant.signature = B64.encode(
+            &self
+                .signer
+                .sign(
+                    csgn::Kind::Credential,
+                    &admission_bytes(&grant).unwrap(),
+                    self.issued_at,
+                    until,
+                )
+                .unwrap(),
+        );
+        // The capture's member roots are the fixture seeds [member; 32].
+        let root = SigningKey::from_bytes(
+            &[u8::try_from(member["member"].as_u64().unwrap()).unwrap(); 32],
+        );
+        let mut authorization = DeviceAuthorization {
+            version: 1,
+            community_id: "example".into(),
+            member_id,
+            root_public_key: B64.encode(&root.verifying_key().to_bytes()),
+            device_public_key: chat.into(),
+            issued_at: self.issued_at,
+            expires_at: until,
+            signature: String::new(),
+        };
+        authorization.signature = B64.encode(
+            &root
+                .sign(&device_authorization_bytes(&authorization).unwrap())
+                .to_bytes(),
+        );
+        (pseudonym, grant, authorization)
+    }
+}
+
+/// Always current, every device in the lineage: the host authority of a replay.
+struct Current;
+impl cmty::cgts::cblc::storage::CommitAuthority for Current {
+    fn check(&self, _: u64) -> std::result::Result<(), cmty::cgts::cblc::Error> {
+        Ok(())
+    }
+    fn boundary_crossed(
+        &self,
+        _: u64,
+        _: u64,
+    ) -> std::result::Result<bool, cmty::cgts::cblc::Error> {
+        Ok(false)
+    }
+    fn lineage(&self) -> Option<&dyn cmty::cgts::cblc::current_device::CurrentLineage> {
+        Some(&Current)
+    }
+}
+impl cmty::cgts::cblc::current_device::CurrentLineage for Current {
+    fn is_current(&self, _: &[u8; 32]) -> bool {
+        true
+    }
+}
+
+type Live = Box<dyn Fn() -> u64 + Send>;
+type Service = AccountService<NativeAccountVerifier, Live>;
+
+/// The capture's own native owner. `settlement` installs daily settlement first (the ledger
+/// takes it only while empty, as the producer did); `members` replays those genesis and
+/// recipient requests at NOW. The service clock is the returned cell.
+async fn world_owner(
+    world: Arc<MemberWorld>,
+    settlement: bool,
+    members: Vec<usize>,
+) -> (
+    Service,
+    Arc<AtomicU64>,
+    Grants,
+    Option<cmbl::settlement::Epoch>,
+) {
+    let now = world.now();
+    let clock = Arc::new(AtomicU64::new(now));
+    let read = clock.clone();
+    tokio::task::spawn_blocking(move || {
+        let mut grants = Grants::new(now);
+        let options = NativeVerifierOptions {
+            executable: std::env::var_os("CBLC_BB")
+                .expect("member world tests require the maintained native worker")
+                .into(),
+            timeout: Duration::from_secs(180),
+            maximum_parallel: 1,
+            max_proof_bytes: EXTENSION_PROOF_BYTES,
+            threads: 1,
+            memory_megabytes: 8192,
+        };
+        let activation = &world.activation["activation"];
+        let mut ledger = AccountLedger::with_store(
+            MemoryStore::default(),
+            grants.trust(),
+            serde_json::from_value(world.ledger_policy.clone()).unwrap(),
+            super::enrollment::native::verifier(),
+            SigningKey::from_bytes(&[9; 32]),
+        )
+        .unwrap()
+        .with_extensions(
+            serde_json::from_value(world.manifest["extension"].clone()).unwrap(),
+            NativeExtensionVerifier::new(options.clone(), options, artifacts(&world)).unwrap(),
+            ExtensionLimits {
+                global_burst: 1000,
+                subject_burst: 500,
+                replenish: Duration::from_secs(1),
+                maximum_keys: NonZeroUsize::new(32).unwrap(),
+            },
+            ExtensionActivation {
+                account: serde_json::from_value(activation["account"].clone()).unwrap(),
+                proof: HEXLOWER
+                    .decode(activation["proof"].as_str().unwrap().as_bytes())
+                    .unwrap(),
+            },
+        )
+        .unwrap();
+        // The trusted host admits the capture's enrollment root (the real enrollment flow cannot
+        // reproduce it) and records the fixture certificate issuer the proofs name.
+        let enrollment = &world.world["enrollment"];
+        ledger
+            .admit_checkpoint(
+                enrollment["slot"].as_u64().unwrap(),
+                serde_json::from_value(enrollment["root"].clone()).unwrap(),
+            )
+            .unwrap();
+        ledger
+            .record_certificate_issuer(
+                [0x1d; 32],
+                cssr::certificate::CertificateIssuer::new(&[3; 32])
+                    .unwrap()
+                    .public_key(),
+                1,
+            )
+            .unwrap();
+        let mut installed = None;
+        if settlement {
+            let key = Rsa::generate(3072).unwrap();
+            let epoch = now / PERIOD;
+            let config: SettlementConfig = serde_json::from_value(serde_json::json!({
+                "epoch": {"purpose": "outcome-deposit-v1", "community": "example", "epoch": epoch,
+                    "valid_from": epoch * PERIOD * 1000, "valid_until": (epoch + 1) * PERIOD * 1000,
+                    "public_key_der": key.public_key_to_der().unwrap()},
+                "policyEpoch": 1, "periodSeconds": PERIOD, "quota": 4, "pendingCapacity": 16,
+                "issuanceMembersCapacity": 16, "roomEpochs": []
+            }))
+            .unwrap();
+            installed = Some(
+                ledger
+                    .activate_daily_settlement(
+                        config,
+                        &zeroize::Zeroizing::new(key.private_key_to_der().unwrap()),
+                        INCARNATION.into(),
+                        || now,
+                    )
+                    .unwrap(),
+            );
+        }
+        let live = read.clone();
+        let mut service: Service = AccountService::new(
+            ledger,
+            Box::new(move || live.load(Ordering::SeqCst)) as Live,
+            16 * 1024 * 1024,
+        )
+        .unwrap()
+        .with_extension_issuer(
+            cssr::certificate::CertificateIssuer::new(&[3; 32]).unwrap(),
+            [0x1d; 32],
+        )
+        .unwrap();
+        for index in members {
+            let member = &world.members()[index];
+            let request: AccountRequest =
+                serde_json::from_value(member["apply"]["request"].clone()).unwrap();
+            let update: ExtendedUpdate =
+                serde_json::from_value(member["genesis"]["update"].clone()).unwrap();
+            let (pseudonym, grant, authorization) =
+                grants.member(member, &request.chat_public_key, request.expires_at + 1000);
+            let applied = service
+                .handle_for_member_authorized(
+                    &pseudonym,
+                    AccountServiceRequest::ApplyExtended {
+                        grant,
+                        authorization,
+                        request: Box::new(request),
+                        update,
+                    },
+                    Arc::new(Current),
+                )
+                .unwrap();
+            assert!(matches!(
+                applied,
+                AccountServiceResponse::ApplyExtended { .. }
+            ));
+            let recipient = member["recipient"]["request"].clone();
+            let (pseudonym, grant, authorization) = grants.member(
+                member,
+                recipient["chatPublicKey"].as_str().unwrap(),
+                now + 1000,
+            );
+            let registered = service
+                .handle_for_member_authorized(
+                    &pseudonym,
+                    AccountServiceRequest::RegisterRecordRecipient {
+                        grant,
+                        authorization,
+                        request: serde_json::from_value(recipient).unwrap(),
+                    },
+                    Arc::new(Current),
+                )
+                .unwrap();
+            assert!(matches!(
+                registered,
+                AccountServiceResponse::RecordRecipient { .. }
+            ));
+        }
+        (service, read, grants, installed)
+    })
+    .await
+    .unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_member_world_pin_spend_changes_the_pin_through_the_installed_native_owner() {
+    let world = Arc::new(MemberWorld::load());
+    let f = crate::support::fixture(EXPIRY, EXPIRY).await;
+    let spend = &world.world["pinChange"];
+    let subject = f.passport.pseudonym(&scope()).to_hex();
+    assert_eq!(spend["change"]["member"], subject.as_str());
+    assert_eq!(spend["change"]["community"], "example");
+    // Historical reverification needs no replayed account, only the same activated owner.
+    let (service, clock, _, _) = world_owner(world.clone(), false, Vec::new()).await;
+    let accepted = world.pin_spend["acceptance"]["acceptedAt"]
+        .as_u64()
+        .unwrap();
+    clock.store(accepted + 1, Ordering::SeqCst);
+    let engine = f.engine.with_account_service(service).await.ok().unwrap();
+    let field = spend["change"]["field"].as_str().unwrap();
+    let expected = engine
+        .membership()
+        .get_pin(&f.auth.authentication, field)
+        .await
+        .unwrap()
+        .unwrap();
+    let replacement = cmbr::PinV2::seal(
+        &cpns::FingerprintContext {
+            community: "example",
+            member: &subject,
+            field,
+        },
+        b"false",
+        &cpns::Salt::from_bytes(vec![11; 32]).unwrap(),
+    );
+    let evidence = std::fs::read(world.dir.join("pin-spend.json")).unwrap();
+    let changed = engine
+        .change_pin(
+            &f.auth.authentication,
+            PinChange {
+                field,
+                expected,
+                replacement: &replacement,
+                evidence: &evidence,
+            },
+            NOW + 100,
+            || NOW + 1,
+        )
+        .await
+        .unwrap();
+    assert_eq!(changed.revision, expected.revision + 1);
+    assert_eq!(
+        engine
+            .membership()
+            .get_pin(&f.auth.authentication, field)
+            .await
+            .unwrap(),
+        Some(changed)
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_member_world_frontier_publishes_a_record_epoch() {
+    let world = Arc::new(MemberWorld::load());
+    let f = crate::support::fixture(EXPIRY, EXPIRY).await;
+    let mut rules = f.rules.clone();
+    crbk::RecordEpochSettings::define(&mut rules, RECORD_KEY).unwrap();
+    rules
+        .set_community(RECORD_KEY, Some(serde_json::json!(PERIOD)))
+        .unwrap();
+    f.engine
+        .policy()
+        .lock()
+        .await
+        .schedule_rules(
+            Some(1),
+            crbk::Change {
+                rulebook: rules,
+                announced_at: NOW as i64,
+                effective_at: (NOW + 1) as i64,
+                notice_seconds: 0,
+                policy_epoch: 2,
+            },
+        )
+        .await
+        .unwrap();
+    // The passport member's genesis and recipient form the frontier of the epoch.
+    let (service, clock, _, _) = world_owner(world.clone(), false, vec![1]).await;
+    clock.store(NOW + 1, Ordering::SeqCst);
+    let engine = f.engine.with_account_service(service).await.ok().unwrap();
+    let published = engine
+        .publish_account_record(RECORD_KEY, || NOW + 1)
+        .await
+        .unwrap();
+    let descriptor = published.record.descriptor();
+    assert_eq!(descriptor.leaf_count, 1);
+    assert_eq!(descriptor.epoch, (NOW + 1) / PERIOD);
+    assert!(published.feed.balance.is_some());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_member_world_deposit_stages_under_daily_settlement() {
+    let world = Arc::new(MemberWorld::load());
+    let f = crate::support::fixture(EXPIRY, EXPIRY).await;
+    let deposit = &world.world["deposit"];
+    let punisher = deposit["punisher"].as_u64().unwrap() as usize;
+    let sender = deposit["sender"].as_u64().unwrap() as usize;
+    let staged_at = deposit["stagedAt"].as_u64().unwrap();
+    // Daily settlement on the empty owner, then two accounts: the punisher's pass needs one,
+    // and a deposit stages only for a recipient (the contact's sender) that holds one.
+    let (mut service, clock, mut grants, epoch) =
+        world_owner(world.clone(), true, vec![punisher, sender]).await;
+    let epoch = epoch.unwrap();
+    clock.store(staged_at, Ordering::SeqCst);
+    let fact: Deposit = serde_json::from_value(deposit["deposit"].clone()).unwrap();
+    let proof = HEXLOWER
+        .decode(deposit["proof"].as_str().unwrap().as_bytes())
+        .unwrap();
+    let digest = deposit_digest(&fact).unwrap();
+    // The host's own pass and token for this exact deposit, under its settlement key.
+    let member = world.members()[punisher].clone();
+    let chat = member["recipient"]["request"]["chatPublicKey"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let (pseudonym, grant, authorization) = grants.member(&member, &chat, staged_at + 1000);
+
+    let prepared = cmbl::settlement::PreparedToken::new(&epoch, digest, staged_at * 1000).unwrap();
+    let mut request = SettlementPassRequest {
+        community: Sha256::digest(b"example").into(),
+        owner: Sha256::digest(pseudonym).into(),
+        operation: [5; 16],
+        blind: prepared.request(),
+        issued_at: staged_at,
+        expires_at: (staged_at + 10).min(epoch.valid_until / 1000),
+        signature: String::new(),
+    };
+    let device = SigningKey::from_bytes(&[2; 32]);
+    assert_eq!(B64.encode(&device.verifying_key().to_bytes()), chat);
+    request.signature = B64.encode(
+        &device
+            .sign(&settlement_pass_request_bytes(&request).unwrap())
+            .to_bytes(),
+    );
+    let AccountServiceResponse::SettlementPass { pass } = service
+        .handle_for_member_authorized(
+            &pseudonym,
+            AccountServiceRequest::IssueSettlementPass {
+                grant,
+                authorization,
+                request: request.clone(),
+            },
+            Arc::new(Current),
+        )
+        .unwrap()
+    else {
+        panic!("a settlement pass")
+    };
+    let client = prepared.finalize(&pass, staged_at * 1000).unwrap();
+    let submission = SettlementSubmission {
+        deposit: fact,
+        proof,
+        operation: request.operation,
+        token_proof: client
+            .prove(
+                &cmbl::settlement::Request {
+                    deposit: digest,
+                    operation: request.operation,
+                },
+                INCARNATION,
+                staged_at * 1000,
+            )
+            .unwrap(),
+    };
+    let engine = f.engine.with_account_service(service).await.ok().unwrap();
+    let status = engine
+        .stage_account_settlement(submission.clone())
+        .await
+        .unwrap();
+    assert!(matches!(status, SettlementStatus::Staged(_)));
+    // An exact retry returns the same durable status.
+    assert_eq!(
+        engine.stage_account_settlement(submission).await.unwrap(),
+        status
+    );
+}
