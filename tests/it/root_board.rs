@@ -421,6 +421,18 @@ async fn an_ordinary_engine_refuses_a_joint_challenge_and_a_joint_verified_passp
         .verify_root_board(&challenge, &proof, AT)
         .await
         .unwrap();
+    let signed_ordinary = f
+        .engine
+        .policy()
+        .lock()
+        .await
+        .sign_presentation_request(challenge.request(), AT)
+        .await
+        .unwrap();
+    let ordinary_presentation = f
+        .holder
+        .present(&mut f.rng, &f.expected, &signed_ordinary, AT)
+        .unwrap();
     let Root { db, engine, .. } = f;
     drop(engine);
     let rules_store = adapters::SharedRulebook::new(crbk::LibsqlStore::new(db.clone()));
@@ -448,6 +460,18 @@ async fn an_ordinary_engine_refuses_a_joint_challenge_and_a_joint_verified_passp
     .unwrap();
     assert!(matches!(
         ordinary.verify_root_board(&challenge, &proof, AT).await,
+        Err(cmty::Error::Passport)
+    ));
+    // The ordinary verification path refuses a joint challenge as well.
+    assert!(matches!(
+        ordinary
+            .verify(
+                &mut StdRng::seed_from_u64(1),
+                &challenge,
+                &ordinary_presentation,
+                AT
+            )
+            .await,
         Err(cmty::Error::Passport)
     ));
     assert!(matches!(

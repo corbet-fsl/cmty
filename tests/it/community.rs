@@ -2769,6 +2769,25 @@ async fn admission_without_any_device_key_is_refused_before_commit() {
         )
         .await;
     assert!(matches!(result, Err(Error::Membership)));
+    // A device key the member does not hold is refused as well.
+    let (challenge, proof) = f.proof().await;
+    let result = f
+        .engine
+        .finish(
+            &mut f.rng,
+            &challenge,
+            &proof,
+            Admission {
+                authentication: &f.auth.authentication,
+                devices: &[device_key(77)],
+                lease: crgs::YearMonth::new(2027, 9).unwrap(),
+                session: &f.session,
+                creation: None,
+            },
+            NOW,
+        )
+        .await;
+    assert!(matches!(result, Err(Error::Membership)));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -2916,4 +2935,19 @@ async fn a_device_joined_member_is_admitted_only_after_reserving_a_handle() {
             assert!(matches!(result, Err(Error::Membership)));
         }
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_community_without_the_voucher_gate_admits_its_founder_without_the_founding_step() {
+    let mut rules = rulebook();
+    rules
+        .set_community(
+            &crbk::gate_key(crbk::GateLevel::Community, "cvch"),
+            Some(serde_json::json!(false)),
+        )
+        .unwrap();
+    let (engine, _passport, _rng, _clock, _directory, _db, (root, mut root_rng)) =
+        unrooted_engine_full(EXPIRY, |legal| legal, rules).await;
+    let outcome = bootstrap_with(&engine, &root, &mut root_rng, NOW, None).await;
+    assert!(matches!(outcome, Outcome::Issued(_)));
 }

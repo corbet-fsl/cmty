@@ -553,9 +553,10 @@ pub async fn fixture_with_identity<S: Storage>(
 /// A community engine with the real first Root bootstrapped, and one holder
 /// with no registered member: the entry point of the device-key (one
 /// confirmation) JOIN, which never goes through a passkey.
-pub async fn unrooted_engine_with<A: cgts::LegalVeto>(
+pub async fn unrooted_engine_full<A: cgts::LegalVeto>(
     expiry: u64,
     wrap: impl FnOnce(Legal) -> A,
+    rules: crbk::Rulebook,
 ) -> (
     EngineWith<storage::LibsqlStorage, A>,
     Passport,
@@ -592,7 +593,7 @@ pub async fn unrooted_engine_with<A: cgts::LegalVeto>(
         7,
     )
     .await;
-    let (policy, _) = policies(&db, rulebook()).await;
+    let (policy, _) = policies(&db, rules).await;
     let mut configuration = config(expiry, expiry);
     configuration.passport.epoch = 7;
     let engine = Community::new(
@@ -622,6 +623,21 @@ pub async fn unrooted_engine_with<A: cgts::LegalVeto>(
         db,
         (root_passport, root_rng),
     )
+}
+
+pub async fn unrooted_engine_with<A: cgts::LegalVeto>(
+    expiry: u64,
+    wrap: impl FnOnce(Legal) -> A,
+) -> (
+    EngineWith<storage::LibsqlStorage, A>,
+    Passport,
+    StdRng,
+    Clock,
+    tempfile::TempDir,
+    crlt::Db,
+    (Passport, StdRng),
+) {
+    unrooted_engine_full(expiry, wrap, rulebook()).await
 }
 
 pub async fn unrooted_engine(
