@@ -1,0 +1,7 @@
+# The real-owner integration tests build very large async frames: the history.rs test
+# `original_public_lookup_installs_current_and_never_rebuilds_expired_history` and the
+# enrollment/gaps.rs `historical_read_rechecks_...` overflow the default 2 MiB test thread stack
+# (the first even in a plain debug build, the second under llvm-cov instrumentation), so the
+# whole repository runs its tests with a 32 MiB default thread stack (cvld does the same at 8 MiB).
+[env]
+RUST_MIN_STACK = "33554432"
