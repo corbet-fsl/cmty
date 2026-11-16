@@ -567,15 +567,3 @@ targets = ["native"]
 [coverage.exclusions.evidence_sources]
 "src/community/accounting/authority.rs" = "67865b13d7262c727754aaa6bacda2b4fbc975b68fc861767265a6a86db27b09"
 "src/community.rs" = "cad5c4814af036bfa23b31b3f73b0f639168814ab3b46fe0baae3ded8ff45a73"
-
-[[coverage.exclusions]]
-file = "src/community/accounting/authority.rs"
-line = 226
-source = "let pseudonym = cpsd::Pseudonym::from_bytes(&bytes).map_err(|_| Error::Membership)?;"
-reason = "The bytes decode a subject produced by Pseudonym::to_hex() of a 48-byte cpsd Pseudonym (src/community.rs L245), so from_bytes of exactly those bytes cannot fail. Approved by the manager on 2026-11-16 (arbiter ruling U, see the entry for line 225)."
-evidence = "docs/COVERAGE.md#approved-exclusions"
-targets = ["native"]
-
-[coverage.exclusions.evidence_sources]
-"src/community/accounting/authority.rs" = "67865b13d7262c727754aaa6bacda2b4fbc975b68fc861767265a6a86db27b09"
-"src/community.rs" = "cad5c4814af036bfa23b31b3f73b0f639168814ab3b46fe0baae3ded8ff45a73"
