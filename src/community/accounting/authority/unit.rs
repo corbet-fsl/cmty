@@ -152,9 +152,14 @@ async fn a_device_removed_from_the_registry_refuses_the_check_with_an_admission_
 
 #[test]
 fn an_owner_read_that_could_not_be_made_is_storage_and_every_refusal_stays_a_refusal() {
-    // Transient: the owner could not be checked ("could not check").
+    // Transient: the owner could not be checked ("could not check"). cmbr reports a member
+    // read that crossed a second inside the decision as Transition: timing, not a refusal.
     assert_eq!(policy_fault(cplc::Error::Storage), Error::Storage);
-    for transient in [cmbr::Error::Unavailable, cmbr::Error::Busy] {
+    for transient in [
+        cmbr::Error::Unavailable,
+        cmbr::Error::Busy,
+        cmbr::Error::Transition,
+    ] {
         assert_eq!(member_fault(transient), Error::Storage);
     }
     // Definite: the owner answered and refused, or its state is not what it must be.
@@ -165,9 +170,7 @@ fn an_owner_read_that_could_not_be_made_is_storage_and_every_refusal_stays_a_ref
     ] {
         assert_eq!(policy_fault(refused), Error::Policy);
     }
-    for refused in [cmbr::Error::Transition, cmbr::Error::Restricted] {
-        assert_eq!(member_fault(refused), Error::Membership);
-    }
+    assert_eq!(member_fault(cmbr::Error::Restricted), Error::Membership);
     assert_eq!(member_fault(cmbr::Error::Identity), Error::Scope);
     // cblc sees a read that could not be made as storage (an unknown outcome),
     // and every other failure of the decision as a refusal.

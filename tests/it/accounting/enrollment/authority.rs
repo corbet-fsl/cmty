@@ -123,6 +123,26 @@ async fn a_session_that_could_not_be_checked_inside_the_decision_is_reconciled()
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_second_crossed_inside_the_decision_before_the_member_read_is_reconciled() {
+    // The trusted clock moves on by one second inside the decision, before the member read:
+    // cmbr refuses to read across a second (Transition). That is timing, not a refusal:
+    // nothing committed, and the outcome stays to be reconciled.
+    let crossing = |f: &Fixture<cmty::storage::LibsqlStorage>, _: Handle| {
+        let clock = f.clock.clone();
+        session(
+            move |n, _| {
+                if n == 2 {
+                    clock.0.fetch_add(1, Ordering::SeqCst);
+                }
+                Ok(())
+            },
+            |_| EXPIRY,
+        )
+    };
+    assert!(matches!(enroll(crossing).await, Err(Error::Reconcile)));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_member_who_loses_standing_inside_the_decision_never_commits() {
     // A legal order recorded after preparation, before the owner reads.
     let ban = |f: &Fixture<cmty::storage::LibsqlStorage>, handle: Handle| {
