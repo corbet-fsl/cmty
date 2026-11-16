@@ -41,3 +41,9 @@ in its reason and pins the sha256 of the cmty files it depends on:
 
 `src/community/accounting/pin_change.rs` (89 else arm, 90): cgts answers the pin-change
 host request only with the matching response variant (dispatch in cgts `src/account.rs`).
+
+The guards of `src/community/accounting/enrollment.rs`, `lifecycle.rs`, `publication.rs`,
+`settlement.rs` and `settlement/current.rs` ruled unreachable by the same arbiter
+(response-variant mismatch arms the real owner never returns, and defensive re-checks
+under a held guard) are the remaining `[[coverage.exclusions]]` entries of `.ci/ccid.toml`;
+each entry's reason names its proof and each pins the sha256 of the files it depends on.
