@@ -167,8 +167,9 @@ async fn a_member_past_the_end_of_the_lease_cannot_prepare_a_command() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_grant_cannot_outlive_the_passport_cohort_even_inside_the_verified_settings() {
     // The passport cohort ends at the first day boundary; the host acts mid-day, so the verified
-    // settings (now + one day) reach past that boundary and only the passport bound can refuse.
-    let mut f = fixture(NOW + 86_400, EXPIRY).await;
+    // settings (valid for three days) reach past that boundary and only the passport bound can
+    // refuse.
+    let mut f = fixture_validity(NOW + 86_400, EXPIRY, 3 * 86_400).await;
     let grant = issue_grant(&mut f).await;
     f.clock.0.store((NOW + 3_600) as i64, Ordering::SeqCst);
     let live = Scripted::live(f.clock.clone());

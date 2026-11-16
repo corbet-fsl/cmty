@@ -300,6 +300,15 @@ pub async fn policies_in(
     rules: crbk::Rulebook,
     community: &str,
 ) -> (Policies, Rules) {
+    policies_in_validity(db, rules, community, 86_400).await
+}
+
+pub async fn policies_in_validity(
+    db: &crlt::Db,
+    rules: crbk::Rulebook,
+    community: &str,
+    snapshot_validity: u64,
+) -> (Policies, Rules) {
     let store = SharedRulebook::new(crbk::LibsqlStore::new(db.clone()));
     let signer = csgn::PersistentSigner::create(
         csgn::LibsqlStore::new(db.community(community).unwrap()),
@@ -316,7 +325,7 @@ pub async fn policies_in(
         signer,
         cplc::Config {
             credential_action: ADMISSION_ACTION.into(),
-            snapshot_validity: 86_400,
+            snapshot_validity,
         },
     )
     .await
@@ -403,6 +412,18 @@ pub async fn fixture_with_identity<S: Storage>(
     identity: Option<Passport>,
     epoch: u64,
 ) -> Fixture<S> {
+    fixture_with_validity(expiry, valid_until, storage, identity, epoch, 86_400).await
+}
+
+/// A fixture whose Policy signs snapshots valid for `snapshot_validity` seconds.
+pub async fn fixture_with_validity<S: Storage>(
+    expiry: u64,
+    valid_until: u64,
+    storage: impl FnOnce(&crlt::Db) -> S,
+    identity: Option<Passport>,
+    epoch: u64,
+    snapshot_validity: u64,
+) -> Fixture<S> {
     let directory = tempfile::tempdir().unwrap();
     let db = open(
         &format!("file://{}", directory.path().join("community.db").display()),
@@ -436,7 +457,7 @@ pub async fn fixture_with_identity<S: Storage>(
     )
     .await;
     let rules = rulebook();
-    let (policy, _) = policies(&db, rules.clone()).await;
+    let (policy, _) = policies_in_validity(&db, rules.clone(), "example", snapshot_validity).await;
     let mut configuration = config(expiry, valid_until);
     configuration.passport.epoch = epoch;
     let engine = Community::new(
@@ -800,4 +821,21 @@ pub async fn present<S: Storage, A: cgts::LegalVeto>(
     passport
         .present(rng, &origin, challenge.signed_request(), now)
         .unwrap()
+}
+
+/// The default fixture with a Policy that signs snapshots valid for `snapshot_validity` seconds.
+pub async fn fixture_validity(
+    expiry: u64,
+    valid_until: u64,
+    snapshot_validity: u64,
+) -> Fixture<storage::LibsqlStorage> {
+    fixture_with_validity(
+        expiry,
+        valid_until,
+        |db| storage::LibsqlStorage::new(db, scope(), 32).unwrap(),
+        None,
+        7,
+        snapshot_validity,
+    )
+    .await
 }
