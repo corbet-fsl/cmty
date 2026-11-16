@@ -542,3 +542,40 @@ targets = ["native"]
 [coverage.exclusions.evidence_sources]
 "src/community/accounting/authority.rs" = "67865b13d7262c727754aaa6bacda2b4fbc975b68fc861767265a6a86db27b09"
 "src/community/accounting/enrollment.rs" = "c14f2c9d8e7f27c49acd8b81f30e079b1f037b163fb8e4b2117df10db382a84b"
+
+[[coverage.exclusions]]
+file = "src/community/accounting/authority.rs"
+line = 216
+source = "if current.subject() != facts.member"
+reason = "Both resume(&auth) reads (lines 208 and 215) return the row of the same member id, and a member row's subject never changes: cnrl@79ed974 src/enrol.rs L28-31 (sha256 73dab3aa5e4482ec37f24b04b5b5ed24d283a3ca7e3dfec8c7a6e89cc0245983) refuses a different subject for an existing user with Error::Scope, and cmty creates the row only from the verified passport pseudonym (src/community.rs L245, L294-299). facts.member is that same subject read by cmbr MembershipSource under the member queue held since line 205. So the first operand cannot be true; the remaining operands are covered. Approved by the manager on 2026-11-16 (arbiter ruling U; a deterministic hook would need a change to the shared test Clock)."
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+branch = { block = 0, id = 0 }
+
+[coverage.exclusions.evidence_sources]
+"src/community/accounting/authority.rs" = "67865b13d7262c727754aaa6bacda2b4fbc975b68fc861767265a6a86db27b09"
+"src/community.rs" = "cad5c4814af036bfa23b31b3f73b0f639168814ab3b46fe0baae3ded8ff45a73"
+
+[[coverage.exclusions]]
+file = "src/community/accounting/authority.rs"
+line = 225
+source = ".map_err(|_| Error::Membership)?;"
+reason = "current.subject() is the member subject set at registration from VerifiedPassport.member_id, which cmty builds only as cpsd Pseudonym::to_hex() (src/community.rs L245) and passes to begin_registration/join (L294-L347); cmbr stores that subject unchanged. Pseudonym::to_hex is lowercase hex, so HEXLOWER decoding of it cannot fail. Approved by the manager on 2026-11-16 (arbiter ruling U: cmbr cannot admit a non-hex subject without cmty's passport flow)."
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+
+[coverage.exclusions.evidence_sources]
+"src/community/accounting/authority.rs" = "67865b13d7262c727754aaa6bacda2b4fbc975b68fc861767265a6a86db27b09"
+"src/community.rs" = "cad5c4814af036bfa23b31b3f73b0f639168814ab3b46fe0baae3ded8ff45a73"
+
+[[coverage.exclusions]]
+file = "src/community/accounting/authority.rs"
+line = 226
+source = "let pseudonym = cpsd::Pseudonym::from_bytes(&bytes).map_err(|_| Error::Membership)?;"
+reason = "The bytes decode a subject produced by Pseudonym::to_hex() of a 48-byte cpsd Pseudonym (src/community.rs L245), so from_bytes of exactly those bytes cannot fail. Approved by the manager on 2026-11-16 (arbiter ruling U, see the entry for line 225)."
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+
+[coverage.exclusions.evidence_sources]
+"src/community/accounting/authority.rs" = "67865b13d7262c727754aaa6bacda2b4fbc975b68fc861767265a6a86db27b09"
+"src/community.rs" = "cad5c4814af036bfa23b31b3f73b0f639168814ab3b46fe0baae3ded8ff45a73"

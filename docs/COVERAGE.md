@@ -37,4 +37,4 @@ in its reason and pins the sha256 of the cmty files it depends on:
 `src/community/root_issuance/begin.rs` (48), `src/community/root_issuance/finish.rs`
 (29, 50, 71), `src/community/accounting/succession.rs` (41, 42, 47, 48) and
 `src/community/accounting/authority.rs` (91, 92, 103, 107, 115, 133, 135-138, 140, 141,
-149-151, 153, 154, 156, 217-219, 221, 305, 306).
+149-151, 153, 154, 156, 216 (first operand), 217-219, 221, 225, 226, 305, 306).
