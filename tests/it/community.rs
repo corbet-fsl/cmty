@@ -2770,3 +2770,11 @@ async fn admission_without_any_device_key_is_refused_before_commit() {
         .await;
     assert!(matches!(result, Err(Error::Membership)));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_legal_order_against_the_founder_vetoes_the_first_admission() {
+    let (engine, _passport, _rng, _clock, _directory, db, (root, mut root_rng)) =
+        unrooted_engine(EXPIRY).await;
+    let outcome = bootstrap_with(&engine, &root, &mut root_rng, NOW, Some(&db)).await;
+    assert!(matches!(outcome, Outcome::Vetoed));
+}

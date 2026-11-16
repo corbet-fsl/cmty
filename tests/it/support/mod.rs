@@ -21,7 +21,7 @@ pub use softtoken::SoftwareToken;
 mod creation;
 // Each test binary uses a different subset of the shared fixtures.
 #[allow(unused_imports)]
-pub use creation::{Session, bootstrap, creation_invitation};
+pub use creation::{Session, bootstrap, bootstrap_with, creation_invitation};
 
 pub const NOW: u64 = 1_800_000_000 / 86_400 * 86_400;
 pub const EXPIRY: u64 = NOW + 90 * 86_400;
@@ -550,7 +550,7 @@ pub async fn fixture_with_identity<S: Storage>(
 /// A community engine with the real first Root bootstrapped, and one holder
 /// with no registered member: the entry point of the device-key (one
 /// confirmation) JOIN, which never goes through a passkey.
-pub async fn bare_engine(
+pub async fn unrooted_engine(
     expiry: u64,
 ) -> (
     Engine<storage::LibsqlStorage>,
@@ -558,6 +558,8 @@ pub async fn bare_engine(
     StdRng,
     Clock,
     tempfile::TempDir,
+    crlt::Db,
+    (Passport, StdRng),
 ) {
     let directory = tempfile::tempdir().unwrap();
     let db = open(
@@ -600,7 +602,29 @@ pub async fn bare_engine(
         configuration,
     )
     .unwrap();
-    bootstrap(&engine, &root_passport, &mut root_rng, NOW).await;
+    (
+        engine,
+        passport,
+        rng,
+        clock,
+        directory,
+        db,
+        (root_passport, root_rng),
+    )
+}
+
+pub async fn bare_engine(
+    expiry: u64,
+) -> (
+    Engine<storage::LibsqlStorage>,
+    Passport,
+    StdRng,
+    Clock,
+    tempfile::TempDir,
+) {
+    let (engine, passport, rng, clock, directory, _db, (root, mut root_rng)) =
+        unrooted_engine(expiry).await;
+    bootstrap(&engine, &root, &mut root_rng, NOW).await;
     (engine, passport, rng, clock, directory)
 }
 

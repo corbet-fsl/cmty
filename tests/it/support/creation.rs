@@ -64,6 +64,19 @@ pub async fn bootstrap<S: Storage>(
     rng: &mut StdRng,
     now: u64,
 ) {
+    let outcome = bootstrap_with(engine, passport, rng, now, None).await;
+    assert!(matches!(outcome, Outcome::Issued(_)));
+}
+
+/// The same first-Root creation, optionally under a legal order against the
+/// creator entered just before the admission; returns the admission outcome.
+pub async fn bootstrap_with<S: Storage>(
+    engine: &Engine<S>,
+    passport: &Passport,
+    rng: &mut StdRng,
+    now: u64,
+    ban: Option<&crlt::Db>,
+) -> Outcome {
     let user = ckyh::Uuid::from_u128(u128::MAX);
     let challenge = engine.begin(rng, now).await.unwrap();
     let presentation = present(engine, passport, rng, &challenge, now).await;
@@ -143,6 +156,30 @@ pub async fn bootstrap<S: Storage>(
         .unwrap();
     let invitation = creation_invitation(engine, &login.authentication, now, now + 60).await;
     let session = Session::new(&login.authentication, now + 60);
+    if let Some(db) = ban {
+        let order = clbs::Order {
+            community: "example".into(),
+            id: "legal-founder".into(),
+            subject: root_subject.clone(),
+            reference: "synthetic-authority".into(),
+            entered_by: "authority".into(),
+            kind: clbs::OrderKind::Legal {
+                authority: "test-authority".into(),
+            },
+            scope: clbs::Scope::Member,
+        };
+        let proof = SigningKey::from_bytes(&[7; 32])
+            .sign(&order.signing_payload().unwrap())
+            .to_bytes()
+            .to_vec();
+        clbs::Gate::new(
+            cgts::legal_storage::LibsqlStore::new(db, "example").unwrap(),
+            Authority,
+        )
+        .record_legal(&clbs::SignedOrder { order, proof })
+        .await
+        .unwrap();
+    }
     let challenge = engine.begin(rng, now).await.unwrap();
     let presentation = present(engine, passport, rng, &challenge, now).await;
     let outcome = engine
@@ -161,6 +198,9 @@ pub async fn bootstrap<S: Storage>(
         )
         .await
         .unwrap();
+    if ban.is_some() {
+        return outcome;
+    }
     assert!(matches!(outcome, Outcome::Issued(_)));
     assert_eq!(
         engine
@@ -185,4 +225,5 @@ pub async fn bootstrap<S: Storage>(
         engine.membership().community_phase().await.unwrap(),
         cmbr::CommunityPhase::Active
     );
+    outcome
 }
