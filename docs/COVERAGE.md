@@ -6,9 +6,9 @@ branch instrumentation) writes the raw JSON, LCOV and annotated text reports; th
 `source` gate requires every emitted production line and branch to have a nonzero
 counter (100% of both), cross-checking the three reports of the same execution (emitted
 line and branch inventories, summaries and the annotated text report; missing, duplicate or
-empty evidence refuses). A source file that never reaches the report is not seen by this gate:
-ccid's `require_sources` exists only on the `totals` gate, which demands exact raw LLVM totals
-and so cannot coexist with an approved exclusion. Test-only files inside `src/` are named
+empty evidence refuses). The `totals` gate (with `require_sources = "src"`) counts the declared
+exclusions as uncovered raw lines, so a source file below `src/` that never reaches the report
+refuses too. Test-only files inside `src/` are named
 `unit.rs`/`testkit.rs` (not `tests.rs`) so they are measured like any source.
 Only test harness files (`tests/` and `tests.rs`) are omitted from the measured
 source; their actual round trips still execute. The native Balance fixtures

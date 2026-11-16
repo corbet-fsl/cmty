@@ -40,9 +40,12 @@ command = ["bash", ".ci/run-cached.sh"]
 [check_shell]
 
 # The one coverage gate of the platform: 100% of emitted production lines and branches from one
-# instrumented execution (ccid coverage run), the `source` gate. (The `totals` gate and its
-# require_sources demand exact raw LLVM totals, which no approved exclusion can satisfy.)
+# instrumented execution (ccid coverage run): the `source` gate, plus the `totals` gate with
+# `require_sources`, which counts the declared exclusions (ccid c36d161) so every source file
+# below src/ must appear in the report.
 [coverage]
+gates = ["source", "totals"]
+require_sources = "src"
 llvm_cov = ["--workspace", "--all-features", "--branch", "--no-cfg-coverage", "--no-cfg-coverage-nightly", "--ignore-filename-regex", '(/tests/|/tests\.rs$)']
 report = ["--branch", "--ignore-filename-regex", '(/tests/|/tests\.rs$)']
 
