@@ -8,6 +8,7 @@ use super::*;
 use crate::support::member_world::MemberWorld;
 use cmty::cgts::cblc::{
     artifacts::{ArtifactBytes, ExtensionArtifacts, NativeVerifierOptions},
+    contracts::{RecipientRequest, recipient_bytes},
     extensions::{Deposit, EXTENSION_PROOF_BYTES, ExtendedUpdate, ExtensionActivation},
     settlement::{
         SettlementConfig, SettlementPassRequest, SettlementStatus, SettlementSubmission,
@@ -260,12 +261,13 @@ type Live = Box<dyn Fn() -> u64 + Send>;
 type Service = AccountService<NativeAccountVerifier, Live>;
 
 /// The capture's own native owner. `settlement` installs daily settlement first (the ledger
-/// takes it only while empty, as the producer did); `members` replays those genesis and
-/// recipient requests at NOW. The service clock is the returned cell.
-async fn world_owner(
+/// takes it only while empty, as the producer did); `members` replays those genesis and, with
+/// `recipients`, recipient requests at NOW. The service clock is the returned cell.
+async fn world_owner_with(
     world: Arc<MemberWorld>,
     settlement: bool,
     members: Vec<usize>,
+    recipients: bool,
 ) -> (
     Service,
     Arc<AtomicU64>,
@@ -337,6 +339,9 @@ async fn world_owner(
                 applied,
                 AccountServiceResponse::ApplyExtended { .. }
             ));
+            if !recipients {
+                continue;
+            }
             let recipient = member["recipient"]["request"].clone();
             let (pseudonym, grant, authorization) = grants.member(
                 member,
@@ -363,6 +368,20 @@ async fn world_owner(
     })
     .await
     .unwrap()
+}
+
+/// [`world_owner_with`] replaying the members' recipient requests too.
+async fn world_owner(
+    world: Arc<MemberWorld>,
+    settlement: bool,
+    members: Vec<usize>,
+) -> (
+    Service,
+    Arc<AtomicU64>,
+    Grants,
+    Option<cmbl::settlement::Epoch>,
+) {
+    world_owner_with(world, settlement, members, true).await
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -749,4 +768,241 @@ async fn a_membership_clock_crossing_the_cut_inside_a_pin_change_is_uncertain() 
     // Uncertain, and in fact committed: the read-back finds the new pin.
     assert_eq!(stored.revision, expected.revision + 1);
     assert_ne!(stored.fingerprint, expected.fingerprint);
+}
+
+/// The fixture member (the capture's ownerIndex 1) on the door, signing with the door's own
+/// device (seed 13, the only key its passkey holds): the member's root authorizes that device,
+/// and the capture's grant carries the door's policy epoch and passport policy digest,
+/// re-signed by the same policy key (seed 1, the door's).
+fn door_member(
+    grants: &mut Grants,
+    member: &Value,
+    policy_epoch: u64,
+    until: u64,
+) -> (AdmissionGrant, DeviceAuthorization, SigningKey) {
+    let device = SigningKey::from_bytes(&[13; 32]);
+    let chat = B64.encode(&DEVICES[0]);
+    let (_, mut grant, authorization) = grants.member(member, &chat, until);
+    grant.policy_epoch = policy_epoch;
+    grant.passport_policy_digest = B64.encode(&config(EXPIRY, EXPIRY).passport.digest());
+    grant.signature = B64.encode(
+        &grants
+            .signer
+            .sign(
+                csgn::Kind::Credential,
+                &admission_bytes(&grant).unwrap(),
+                grants.issued_at,
+                until,
+            )
+            .unwrap(),
+    );
+    (grant, authorization, device)
+}
+
+fn world_owner_key(member: &Value) -> [u8; 32] {
+    serde_json::from_value(member["owner"].clone()).unwrap()
+}
+
+fn status_request(
+    owner: [u8; 32],
+    grant: &AdmissionGrant,
+    authorization: &DeviceAuthorization,
+    device: &SigningKey,
+) -> AccountServiceRequest {
+    let mut request = AccountStatusRequest {
+        community: Sha256::digest(b"example").into(),
+        owner,
+        request_id: None,
+        challenge: [5; 32],
+        chat_public_key: grant.chat_public_key.clone(),
+        issued_at: NOW,
+        expires_at: NOW + 60,
+        signature: String::new(),
+    };
+    request.signature = B64.encode(
+        &device
+            .sign(&account_status_bytes(&request).unwrap())
+            .to_bytes(),
+    );
+    AccountServiceRequest::Status {
+        grant: grant.clone(),
+        authorization: authorization.clone(),
+        request,
+    }
+}
+
+fn recipient_request(
+    owner: [u8; 32],
+    recipient_key: [u8; 32],
+    lineage_epoch: u64,
+    grant: &AdmissionGrant,
+    authorization: &DeviceAuthorization,
+    device: &SigningKey,
+) -> AccountServiceRequest {
+    let mut request = RecipientRequest {
+        community: Sha256::digest(b"example").into(),
+        owner,
+        recipient_key,
+        chat_public_key: grant.chat_public_key.clone(),
+        lineage_epoch,
+        issued_at: NOW,
+        expires_at: NOW + 60,
+        signature: String::new(),
+    };
+    request.signature = B64.encode(&device.sign(&recipient_bytes(&request).unwrap()).to_bytes());
+    AccountServiceRequest::RegisterRecordRecipient {
+        grant: grant.clone(),
+        authorization: authorization.clone(),
+        request,
+    }
+}
+
+/// The world's native owner behind the fixture door, the member's door grant and device,
+/// and the member's session.
+async fn door_world(
+    members: Vec<usize>,
+    recipients: bool,
+) -> (
+    Arc<MemberWorld>,
+    crate::support::Engine<cmty::storage::LibsqlStorage>,
+    Arc<ckyh::Authentication>,
+    Arc<dyn AccountSession>,
+    (AdmissionGrant, DeviceAuthorization, SigningKey),
+) {
+    let world = Arc::new(MemberWorld::load());
+    let mut f = crate::support::fixture(EXPIRY, EXPIRY).await;
+    // The member is admitted: an ordinary credential, no account grant.
+    let Outcome::Issued(_) = f.issue().await else {
+        panic!("an admitted member")
+    };
+    let (service, _, mut grants, _) =
+        world_owner_with(world.clone(), false, members, recipients).await;
+    let engine = f.engine.with_account_service(service).await.ok().unwrap();
+    let epoch = engine
+        .policy()
+        .lock()
+        .await
+        .verified_settings(NOW)
+        .await
+        .unwrap()
+        .settings()
+        .policy_epoch;
+    let member = door_member(&mut grants, &world.members()[1], epoch, NOW + 1000);
+    let auth = Arc::new(f.auth.authentication.clone());
+    let session: Arc<dyn AccountSession> = Arc::new(super::Session(f.clock.clone()));
+    (world, engine, auth, session, member)
+}
+
+/// A Status naming another member's existing account fails the ledger's root check: a
+/// read-only, deterministic refusal (Gate, cvld `refused`), never an unknown outcome.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_status_naming_another_members_account_is_a_certain_refusal() {
+    let (world, engine, auth, session, (grant, authorization, device)) =
+        door_world(vec![0, 1], true).await;
+    let members = world.members();
+    // The member's own account answers through the door.
+    let own = status_request(
+        world_owner_key(&members[1]),
+        &grant,
+        &authorization,
+        &device,
+    );
+    engine
+        .account(auth.clone(), own, NOW, session.clone())
+        .await
+        .unwrap();
+    let foreign = status_request(
+        world_owner_key(&members[0]),
+        &grant,
+        &authorization,
+        &device,
+    );
+    assert_eq!(
+        engine
+            .account(auth, foreign, NOW, session)
+            .await
+            .map(|_| ()),
+        Err(Error::Gate)
+    );
+}
+
+/// A recipient request whose device signature is damaged is refused before the ledger's
+/// transaction: a certain refusal (Gate). Nothing was written: the genuine request for
+/// ANOTHER key at the same lineage epoch then registers (a written damaged key would make it
+/// a Replay).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_damaged_recipient_signature_is_a_certain_refusal_and_writes_nothing() {
+    let (world, engine, auth, session, (grant, authorization, device)) =
+        door_world(vec![1], false).await;
+    let owner = world_owner_key(&world.members()[1]);
+    let mut damaged = recipient_request(owner, [41; 32], 1, &grant, &authorization, &device);
+    let AccountServiceRequest::RegisterRecordRecipient { request, .. } = &mut damaged else {
+        unreachable!()
+    };
+    request.signature = B64.encode(&[7; 64]);
+    assert_eq!(
+        engine
+            .account(auth.clone(), damaged, NOW, session.clone())
+            .await
+            .map(|_| ()),
+        Err(Error::Gate)
+    );
+    let genuine = recipient_request(owner, [42; 32], 1, &grant, &authorization, &device);
+    assert!(matches!(
+        engine.account(auth, genuine, NOW, session).await,
+        Ok(AccountServiceResponse::RecordRecipient { .. })
+    ));
+}
+
+/// Pin: a correctly signed recipient request for ANOTHER key at no newer lineage epoch than
+/// the registered one is a Replay. For a write that may follow the member's own committed
+/// request, so it stays an unknown outcome (Reconcile).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_recipient_replay_stays_an_unknown_outcome() {
+    let (world, engine, auth, session, (grant, authorization, device)) =
+        door_world(vec![1], true).await;
+    let member = &world.members()[1];
+    let registered: RecipientRequest =
+        serde_json::from_value(member["recipient"]["request"].clone()).unwrap();
+    assert_ne!(registered.recipient_key, [43; 32]);
+    let another = recipient_request(
+        world_owner_key(member),
+        [43; 32],
+        registered.lineage_epoch,
+        &grant,
+        &authorization,
+        &device,
+    );
+    assert_eq!(
+        engine
+            .account(auth, another, NOW, session)
+            .await
+            .map(|_| ()),
+        Err(Error::Reconcile)
+    );
+}
+
+/// Pin: ApplyExtended certifies after its commit, so even a refusal the ledger makes before it
+/// (here the request's device is not the grant's) keeps today's unknown outcome (Reconcile).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_apply_extended_refusal_keeps_its_unknown_outcome() {
+    let (world, engine, auth, session, (grant, authorization, _)) =
+        door_world(Vec::new(), false).await;
+    let member = &world.members()[1];
+    let genesis: AccountRequest =
+        serde_json::from_value(member["apply"]["request"].clone()).unwrap();
+    assert_ne!(genesis.chat_public_key, grant.chat_public_key);
+    let extended = AccountServiceRequest::ApplyExtended {
+        grant,
+        authorization,
+        request: Box::new(genesis),
+        update: serde_json::from_value(member["genesis"]["update"].clone()).unwrap(),
+    };
+    assert_eq!(
+        engine
+            .account(auth, extended, NOW, session)
+            .await
+            .map(|_| ()),
+        Err(Error::Reconcile)
+    );
 }

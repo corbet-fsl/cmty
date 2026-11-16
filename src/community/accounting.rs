@@ -111,13 +111,15 @@ where
         P: Send + 'static,
         K: Send + 'static,
     {
-        let grant = match &request {
-            AccountServiceRequest::RegisterRecordRecipient { grant, .. }
-            | AccountServiceRequest::Apply { grant, .. }
-            | AccountServiceRequest::ApplyExtended { grant, .. }
-            | AccountServiceRequest::Obligations { grant, .. }
-            | AccountServiceRequest::IssueSettlementPass { grant, .. }
-            | AccountServiceRequest::Status { grant, .. } => grant,
+        let (grant, kind) = match &request {
+            AccountServiceRequest::Status { grant, .. }
+            | AccountServiceRequest::Obligations { grant, .. } => (grant, AccountKind::Read),
+            AccountServiceRequest::Apply { grant, .. }
+            | AccountServiceRequest::RegisterRecordRecipient { grant, .. }
+            | AccountServiceRequest::IssueSettlementPass { grant, .. } => {
+                (grant, AccountKind::Write)
+            }
+            AccountServiceRequest::ApplyExtended { grant, .. } => (grant, AccountKind::Extended),
             // Anonymous routes bind no member; they never arrive on a member session.
             AccountServiceRequest::StageSettlement { .. }
             | AccountServiceRequest::PostObligation { .. }
@@ -137,7 +139,7 @@ where
         self.gates
             .account_authorized(context, prepared.pseudonym, request, prepared.authority)
             .await
-            .map_err(account_error)
+            .map_err(|error| account_error(kind, error))
     }
 
     /// Publish the configured original epoch on the same native account owner,
@@ -304,10 +306,23 @@ fn host_time(clock: &impl Fn() -> u64, floor: &mut u64) -> Result<u64> {
     *floor = now;
     Ok(now)
 }
+/// What a member account request does with the ledger, which decides when its
+/// failures are certain.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum AccountKind {
+    /// Status, Obligations: read-only; nothing is ever written.
+    Read,
+    /// Apply, RegisterRecordRecipient, IssueSettlementPass: the commit is the last
+    /// fallible step.
+    Write,
+    /// ApplyExtended: certifies after its commit.
+    Extended,
+}
+
 /// A member account operation's failure. The ledger checks the request window
 /// before its transaction commits, so an expiry is a certain refusal, never a
 /// reconciliation case; every other owner failure may hide a committed effect.
-fn account_error(error: cgts::Error) -> Error {
+fn account_error(_: AccountKind, error: cgts::Error) -> Error {
     match error {
         cgts::Error::Disabled => Error::AccountUnavailable,
         cgts::Error::Account(cgts::cblc::Error::Expired) => Error::AccountExpired,
@@ -377,23 +392,76 @@ mod account_error_tests {
         }
     }
 
+    /// One row per cell of the ruling's table (ACCOUNT-ERROR-RULING): a member request's
+    /// failure is a certain refusal (Gate) only where it provably arises before any commit
+    /// and is not transient; everything else stays Reconcile.
     #[test]
-    fn only_a_ledger_expiry_is_a_certain_refusal() {
-        assert_eq!(
-            account_error(cgts::Error::Account(cgts::cblc::Error::Expired)),
-            Error::AccountExpired
-        );
-        for uncertain in [
-            cgts::Error::Storage,
-            cgts::Error::Account(cgts::cblc::Error::Replay),
-            cgts::Error::Account(cgts::cblc::Error::Admission),
-        ] {
-            assert_eq!(account_error(uncertain), Error::Reconcile);
+    fn an_account_failure_is_certain_only_before_any_commit_per_request_kind() {
+        use AccountKind::{Extended, Read, Write};
+        use cgts::cblc::Error as Ledger;
+        let definite = [
+            Ledger::Admission,
+            Ledger::Signature,
+            Ledger::InvalidInput,
+            Ledger::PolicyMismatch,
+            Ledger::Capacity,
+            Ledger::NoAllowance,
+            Ledger::UnsupportedCapability,
+        ];
+        for kind in [Read, Write, Extended] {
+            assert_eq!(
+                account_error(kind, cgts::Error::Disabled),
+                Error::AccountUnavailable,
+                "{kind:?}"
+            );
+            assert_eq!(
+                account_error(kind, cgts::Error::Account(Ledger::Expired)),
+                Error::AccountExpired,
+                "{kind:?}"
+            );
+            for uncertain in [
+                cgts::Error::Storage,
+                cgts::Error::Account(Ledger::Storage),
+                cgts::Error::Account(Ledger::CryptoProvider),
+                cgts::Error::Account(Ledger::ClockRollback),
+            ] {
+                assert_eq!(account_error(kind, uncertain), Error::Reconcile, "{kind:?}");
+            }
+            // Any other gate error keeps its refusal.
+            assert_eq!(
+                account_error(kind, cgts::Error::Refused),
+                Error::Gate,
+                "{kind:?}"
+            );
+        }
+        // Read-only requests write nothing: every ledger refusal is certain, Replay included.
+        for refused in definite.iter().cloned().chain([Ledger::Replay]) {
+            assert_eq!(
+                account_error(Read, cgts::Error::Account(refused.clone())),
+                Error::Gate,
+                "{refused:?}"
+            );
+        }
+        // Writes commit last: their refusals are certain, but a Replay may follow the
+        // member's own committed request.
+        for refused in definite.iter().cloned() {
+            assert_eq!(
+                account_error(Write, cgts::Error::Account(refused.clone())),
+                Error::Gate,
+                "{refused:?}"
+            );
         }
         assert_eq!(
-            account_error(cgts::Error::Disabled),
-            Error::AccountUnavailable
+            account_error(Write, cgts::Error::Account(Ledger::Replay)),
+            Error::Reconcile
         );
-        assert_eq!(account_error(cgts::Error::Refused), Error::Gate);
+        // ApplyExtended certifies after its commit: every ledger refusal may follow one.
+        for uncertain in definite.iter().cloned().chain([Ledger::Replay]) {
+            assert_eq!(
+                account_error(Extended, cgts::Error::Account(uncertain.clone())),
+                Error::Reconcile,
+                "{uncertain:?}"
+            );
+        }
     }
 }
