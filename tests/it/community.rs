@@ -2851,3 +2851,69 @@ async fn a_legal_veto_during_the_founding_step_is_a_veto_and_a_failure_is_a_gate
     assert!(!vetoed.is_empty(), "{vetoed:?}");
     assert!(!gate_errors.is_empty(), "{gate_errors:?}");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_device_joined_member_is_admitted_only_after_reserving_a_handle() {
+    let (engine, passport, mut rng, _clock, _directory) = bare_engine(EXPIRY).await;
+    let key = device_key(61);
+    let p = verify_bare(&engine, &passport, &mut rng).await;
+    engine
+        .join_with_device_key(p, USER, key, [62; 32], NOW)
+        .await
+        .unwrap();
+    let subject = passport.pseudonym(&scope()).to_hex();
+    let snapshot = engine.snapshot(NOW).await.unwrap();
+    engine
+        .gates()
+        .run(
+            cgts::Context {
+                snapshot: &snapshot.rules,
+                subject: &subject,
+                action: ADMISSION_ACTION,
+                now: NOW as i64,
+            },
+            &DevelopmentGate {
+                until: EXPIRY as i64,
+                transient: false,
+                fail: false,
+            },
+            &(),
+        )
+        .await
+        .unwrap();
+    let auth = ckyh::Authentication::from_device_key("example".into(), USER, key);
+    let session = Session::new(&auth, EXPIRY);
+    for reserve in [false, true] {
+        if reserve {
+            engine
+                .membership()
+                .reserve_handle(&auth, "device_member", &[])
+                .await
+                .unwrap();
+        }
+        let challenge = engine.begin(&mut rng, NOW).await.unwrap();
+        let proof = present(&engine, &passport, &mut rng, &challenge, NOW).await;
+        let result = engine
+            .finish(
+                &mut rng,
+                &challenge,
+                &proof,
+                Admission {
+                    authentication: &auth,
+                    devices: &[key],
+                    lease: crgs::YearMonth::new(2027, 9).unwrap(),
+                    session: &session,
+                    creation: None,
+                },
+                NOW,
+            )
+            .await;
+        // Admission records the member's reserved handle; with none, cmbr refuses the
+        // transition and the member stays PasskeyRegistered.
+        if reserve {
+            assert!(matches!(result, Ok(Outcome::Issued(_))));
+        } else {
+            assert!(matches!(result, Err(Error::Membership)));
+        }
+    }
+}
