@@ -61,6 +61,14 @@ impl MemberWorld {
             );
             serde_json::from_slice(&bytes).unwrap()
         };
+        for name in ["circuits.json", "keys.json", "manifest.json", "config.json"] {
+            let bytes = std::fs::read(dir.join(name)).unwrap_or_else(|e| panic!("{name}: {e}"));
+            assert_eq!(
+                hex_sha256(&bytes),
+                manifest["files"][name]["sha256"].as_str().unwrap(),
+                "{name}"
+            );
+        }
         Self {
             world: read("world.json"),
             activation: read("activation.json"),
@@ -88,6 +96,25 @@ impl MemberWorld {
     /// repository: it is the already pinned retained group whose `manifest.json` digest the
     /// capture records. Pass that directory (an `artifact-conformance` retained group) and
     /// its manifest is checked against the capture.
+    /// The SRS is not stored here (80 MB). Pass the directory the native tests take it from
+    /// (cmty: `CBLC_PROOF_DIRECTORY/../../record/setup`); `g1.dat` and `g2.dat` are checked
+    /// against the capture manifest.
+    pub fn check_setup(&self, setup: &Path) {
+        for name in ["g1.dat", "g2.dat"] {
+            let bytes = std::fs::read(setup.join(name)).unwrap_or_else(|e| panic!("{name}: {e}"));
+            let pinned = &self.manifest["files"][format!("setup/{name}")];
+            assert_eq!(
+                bytes.len() as u64,
+                pinned["bytes"].as_u64().unwrap(),
+                "{name}"
+            );
+            assert_eq!(
+                hex_sha256(&bytes),
+                pinned["sha256"].as_str().unwrap(),
+                "{name}"
+            );
+        }
+    }
     pub fn check_group(&self, group: &Path) {
         let bytes = std::fs::read(group.join("manifest.json")).expect("group manifest.json");
         assert_eq!(

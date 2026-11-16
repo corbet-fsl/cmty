@@ -22,9 +22,7 @@ exact regenerate command and the replay recipe; this file adds the consumer side
 The directory name `cb8c883d2082a56bc983ac7a7c03f9a756fec0b3f42cd7c5ec13df419ee0c85d` is sha256(member-world.json); `MemberWorld::load()` authenticates every
 other file against the digest list in that manifest.
 
-The circuit group (circuits, keys, setup, 80 MB) is not copied here. It is the existing retained group;
-`MemberWorld::check_group(dir)` checks its `manifest.json` against the capture. `config.json` has
-directory "." and must be rebased onto a directory holding the group plus this capture.
+Stored here: `manifest.json`, `circuits.json`, `keys.json` (the native verifier needs them; about 1.8 MB), all digest-checked by `load()`. NOT stored: `setup/g1.dat` and `g2.dat` (the 80 MB SRS); `member-world.json` still pins them, and `MemberWorld::check_setup(dir)` checks the copy the native tests already use (cmty: `CBLC_PROOF_DIRECTORY/../../record/setup`). `config.json` has directory "." and must be rebased onto a directory holding the group plus this capture.
 
 ## Door requirements
 
