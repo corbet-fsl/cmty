@@ -555,7 +555,7 @@ async fn world_pin_change(
     until: u64,
     membership_clock: Option<i64>,
     schedule: bool,
-) -> cmty::Result<cmbr::Pin> {
+) -> (cmty::Result<cmbr::Pin>, cmbr::Pin, Option<cmbr::Pin>) {
     let world = Arc::new(MemberWorld::load());
     let f = crate::support::fixture(EXPIRY, EXPIRY).await;
     let spend = &world.world["pinChange"];
@@ -608,7 +608,7 @@ async fn world_pin_change(
             .0
             .store(crate::support::jump_after(reads), Ordering::SeqCst);
     }
-    engine
+    let result = engine
         .change_pin(
             &f.auth.authentication,
             PinChange {
@@ -620,7 +620,16 @@ async fn world_pin_change(
             until,
             clock,
         )
+        .await;
+    // The read-back happens at the time of the original request.
+    f.clock.0.store(NOW as i64, Ordering::SeqCst);
+    let stored = engine
+        .membership()
+        .get_pin(&f.auth.authentication, field)
         .await
+        .ok()
+        .flatten();
+    (result, expected, stored)
 }
 
 /// The trusted host clock: `reads` reads at `NOW + 1`, then `later`.
@@ -639,20 +648,23 @@ fn clock_after(reads: u64, later: u64) -> impl Fn() -> u64 + Send + Sync {
 async fn a_pin_change_whose_policy_or_deadline_moves_inside_it_is_refused_or_uncertain() {
     // A scheduled rulebook activating while the owner verifies: Policy changed, nothing
     // committed by the membership.
-    assert_eq!(
-        world_pin_change(clock_after(5, NOW + 60), NOW + 200, None, true).await,
-        Err(Error::Policy)
-    );
+    let (result, expected, stored) =
+        world_pin_change(clock_after(5, NOW + 60), NOW + 200, None, true).await;
+    assert_eq!(result, Err(Error::Policy));
+    assert_eq!(stored, Some(expected));
     // The session ends right after the owner's answer, before the membership commit.
-    assert_eq!(
-        world_pin_change(clock_after(6, NOW + 100), NOW + 100, None, false).await,
-        Err(Error::Time)
-    );
+    let (result, expected, stored) =
+        world_pin_change(clock_after(6, NOW + 100), NOW + 100, None, false).await;
+    assert_eq!(result, Err(Error::Time));
+    assert_eq!(stored, Some(expected));
     // The session ends right after the membership commit: the pin may have changed.
-    assert_eq!(
-        world_pin_change(clock_after(7, NOW + 100), NOW + 100, None, false).await,
-        Err(Error::Reconcile)
-    );
+    let (result, expected, stored) =
+        world_pin_change(clock_after(7, NOW + 100), NOW + 100, None, false).await;
+    assert_eq!(result, Err(Error::Reconcile));
+    // The outcome is already applied: the client's read-back finds the new pin.
+    let stored = stored.unwrap();
+    assert_eq!(stored.revision, expected.revision + 1);
+    assert_ne!(stored.fingerprint, expected.fingerprint);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -660,17 +672,19 @@ async fn a_membership_clock_crossing_the_cut_inside_a_pin_change_is_uncertain() 
     // Early crossings are certain membership refusals (the membership refuses to prepare);
     // the crossing inside the committing step is uncertain: the pin may have changed.
     for reads in [1, 7] {
-        assert_eq!(
-            world_pin_change(|| NOW + 1, NOW + 100, Some(reads), false)
-                .await
-                .map(|_| ()),
-            Err(Error::Membership)
-        );
+        let (result, expected, stored) =
+            world_pin_change(|| NOW + 1, NOW + 100, Some(reads), false).await;
+        assert_eq!(result.map(|_| ()), Err(Error::Membership));
+        // The row may be expired at the jumped time: no read-back claim, but never changed.
+        if let Some(stored) = stored {
+            assert_eq!(stored, expected);
+        }
     }
-    assert_eq!(
-        world_pin_change(|| NOW + 1, NOW + 100, Some(8), false)
-            .await
-            .map(|_| ()),
-        Err(Error::Reconcile)
-    );
+    let (result, expected, stored) = world_pin_change(|| NOW + 1, NOW + 100, Some(8), false).await;
+    assert_eq!(result.map(|_| ()), Err(Error::Reconcile));
+    // Uncertain, and in fact committed (the read-back, when the row is still readable at the
+    // jumped time, finds the new pin).
+    if let Some(stored) = stored {
+        assert_eq!(stored.revision, expected.revision + 1);
+    }
 }
