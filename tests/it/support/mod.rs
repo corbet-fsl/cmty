@@ -117,17 +117,19 @@ type Gates = cgts::Gatekeeper<
 >;
 type Rules = SharedRulebook<crbk::LibsqlStore>;
 type Policies = cplc::Policy<Rules, cplc::LibsqlStore, csgn::LibsqlStore>;
-pub type Engine<S> = Community<
+pub type Legal = cgts::LegalGate<cgts::legal_storage::LibsqlStore, Authority>;
+pub type EngineWith<S, A> = Community<
     S,
     cmbr::LibsqlStorage,
     Authority,
     Clock,
     cgts::LibsqlStore,
-    cgts::LegalGate<cgts::legal_storage::LibsqlStore, Authority>,
+    A,
     Rules,
     cplc::LibsqlStore,
     csgn::LibsqlStore,
 >;
+pub type Engine<S> = EngineWith<S, Legal>;
 
 pub struct Fixture<S: Storage> {
     pub engine: Engine<S>,
@@ -550,10 +552,11 @@ pub async fn fixture_with_identity<S: Storage>(
 /// A community engine with the real first Root bootstrapped, and one holder
 /// with no registered member: the entry point of the device-key (one
 /// confirmation) JOIN, which never goes through a passkey.
-pub async fn unrooted_engine(
+pub async fn unrooted_engine_with<A: cgts::LegalVeto>(
     expiry: u64,
+    wrap: impl FnOnce(Legal) -> A,
 ) -> (
-    Engine<storage::LibsqlStorage>,
+    EngineWith<storage::LibsqlStorage, A>,
     Passport,
     StdRng,
     Clock,
@@ -596,7 +599,14 @@ pub async fn unrooted_engine(
         vec![passport.issuer().clone(), root_issuer.public_key().clone()],
         Parts {
             membership: members(&db, clock.clone()),
-            gates: gates(&db),
+            gates: cgts::Gatekeeper::new(
+                cgts::LibsqlStore::new(&db, "example").unwrap(),
+                wrap(cgts::LegalGate::new(
+                    cgts::legal_storage::LibsqlStore::new(&db, "example").unwrap(),
+                    Authority,
+                )),
+            )
+            .unwrap(),
             policy,
         },
         configuration,
@@ -611,6 +621,20 @@ pub async fn unrooted_engine(
         db,
         (root_passport, root_rng),
     )
+}
+
+pub async fn unrooted_engine(
+    expiry: u64,
+) -> (
+    Engine<storage::LibsqlStorage>,
+    Passport,
+    StdRng,
+    Clock,
+    tempfile::TempDir,
+    crlt::Db,
+    (Passport, StdRng),
+) {
+    unrooted_engine_with(expiry, |legal| legal).await
 }
 
 pub async fn bare_engine(
@@ -746,8 +770,8 @@ impl<S: Storage> Fixture<S> {
 
 // The wallet trusts the selected origin's authenticated ring, then verifies the
 // server-signed request. No unchecked PresentationRequest enters Passport::present.
-pub async fn present<S: Storage>(
-    engine: &Engine<S>,
+pub async fn present<S: Storage, A: cgts::LegalVeto>(
+    engine: &EngineWith<S, A>,
     passport: &Passport,
     rng: &mut StdRng,
     challenge: &Challenge,

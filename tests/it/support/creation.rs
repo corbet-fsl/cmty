@@ -38,8 +38,8 @@ impl cmbr::RoleSession for Session {
 
 /// Record the creation of the community for the genuinely enrolled creator and
 /// return the creation id that its first-admin admission presents.
-pub async fn creation_invitation<S: Storage>(
-    engine: &Engine<S>,
+pub async fn creation_invitation<S: Storage, A: cgts::LegalVeto>(
+    engine: &EngineWith<S, A>,
     authentication: &ckyh::Authentication,
     _now: u64,
     until: u64,
@@ -70,8 +70,8 @@ pub async fn bootstrap<S: Storage>(
 
 /// The same first-Root creation, optionally under a legal order against the
 /// creator entered just before the admission; returns the admission outcome.
-pub async fn bootstrap_with<S: Storage>(
-    engine: &Engine<S>,
+pub async fn bootstrap_with<S: Storage, A: cgts::LegalVeto>(
+    engine: &EngineWith<S, A>,
     passport: &Passport,
     rng: &mut StdRng,
     now: u64,
@@ -198,7 +198,7 @@ pub async fn bootstrap_with<S: Storage>(
         )
         .await
         .unwrap();
-    if ban.is_some() {
+    if ban.is_some() || !matches!(outcome, Outcome::Issued(_)) {
         return outcome;
     }
     assert!(matches!(outcome, Outcome::Issued(_)));

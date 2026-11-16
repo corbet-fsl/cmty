@@ -2778,3 +2778,76 @@ async fn a_legal_order_against_the_founder_vetoes_the_first_admission() {
     let outcome = bootstrap_with(&engine, &root, &mut root_rng, NOW, Some(&db)).await;
     assert!(matches!(outcome, Outcome::Vetoed));
 }
+
+/// The real legal gate, except that its `at`-th check (counted from zero, across the
+/// whole flow) fails with `error`: a legal state that changes, or a store that fails,
+/// after an earlier check already passed.
+struct ScriptedLegal {
+    inner: crate::support::Legal,
+    calls: std::sync::atomic::AtomicUsize,
+    at: usize,
+    error: cgts::Error,
+}
+impl cgts::LegalVeto for ScriptedLegal {
+    fn community(&self) -> &str {
+        cgts::LegalVeto::community(&self.inner)
+    }
+    async fn check(&self, context: cgts::Context<'_>) -> cgts::Result<()> {
+        let call = self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        if call == self.at {
+            return Err(match self.error {
+                cgts::Error::Vetoed => cgts::Error::Vetoed,
+                _ => cgts::Error::Storage,
+            });
+        }
+        self.inner.check(context).await
+    }
+}
+
+async fn founding_with_legal_failure(
+    at: usize,
+    error: cgts::Error,
+) -> std::result::Result<Outcome, String> {
+    let (engine, _passport, _rng, _clock, _directory, _db, (root, mut root_rng)) =
+        unrooted_engine_with(EXPIRY, move |inner| ScriptedLegal {
+            inner,
+            calls: std::sync::atomic::AtomicUsize::new(0),
+            at,
+            error,
+        })
+        .await;
+    // Earlier steps unwrap their results, so a refusal there ends the task; only the
+    // admission outcome or the refusal message is observed.
+    let task =
+        tokio::spawn(async move { bootstrap_with(&engine, &root, &mut root_rng, NOW, None).await });
+    match task.await {
+        Ok(outcome) => Ok(outcome),
+        Err(error) => Err(error
+            .into_panic()
+            .downcast_ref::<String>()
+            .cloned()
+            .unwrap_or_default()),
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_legal_veto_during_the_founding_step_is_a_veto_and_a_failure_is_a_gate_error() {
+    let mut vetoed = Vec::new();
+    let mut gate_errors = Vec::new();
+    for at in 0..8 {
+        if matches!(
+            founding_with_legal_failure(at, cgts::Error::Vetoed).await,
+            Ok(Outcome::Vetoed)
+        ) {
+            vetoed.push(at);
+        }
+        if founding_with_legal_failure(at, cgts::Error::Storage)
+            .await
+            .is_err_and(|message| message.contains("Gate"))
+        {
+            gate_errors.push(at);
+        }
+    }
+    assert!(!vetoed.is_empty(), "{vetoed:?}");
+    assert!(!gate_errors.is_empty(), "{gate_errors:?}");
+}
