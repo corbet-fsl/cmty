@@ -143,6 +143,8 @@ pub async fn open(url: &str, token: &str) -> crlt::Db {
         ("cpsd", storage::SCHEMA),
         ("cmbr-device-keys", cmbr::DEVICE_KEYS_SCHEMA),
         ("cmbr-device-registry", cmbr::DEVICE_REGISTRY_SCHEMA),
+        ("cmbr-device-pairing", cmbr::DEVICE_PAIRING_SCHEMA),
+        ("cmbr-device-class", cmbr::DEVICE_CLASS_SCHEMA),
         ("cmbr-creation", cmbr::CREATION_SCHEMA),
         // Test-only tail matching production: order scope (P4b).
         ("clbs-scope", cgts::legal_storage::SCOPE_SCHEMA),
@@ -525,6 +527,63 @@ pub async fn fixture_with_identity<S: Storage>(
     };
     f.gate(expiry as i64).await;
     f
+}
+
+/// A community engine with the real first Root bootstrapped, and one holder
+/// with no registered member: the entry point of the device-key (one
+/// confirmation) JOIN, which never goes through a passkey.
+pub async fn bare_engine(
+    expiry: u64,
+) -> (
+    Engine<storage::LibsqlStorage>,
+    Passport,
+    StdRng,
+    Clock,
+    tempfile::TempDir,
+) {
+    let directory = tempfile::tempdir().unwrap();
+    let db = open(
+        &format!("file://{}", directory.path().join("community.db").display()),
+        "",
+    )
+    .await;
+    let clock = Clock(Arc::new(AtomicI64::new(NOW as i64)));
+    let mut rng = StdRng::seed_from_u64(42);
+    let passport = passport(&mut rng, expiry).await;
+    let mut root_rng = StdRng::seed_from_u64(4242);
+    let root_gate = GateId::new("global-test").unwrap();
+    let root_issuer = IssuerKey::generate(
+        &mut root_rng,
+        KeyId::new("fixture-root-issuer").unwrap(),
+        vec![root_gate.clone()],
+    )
+    .unwrap();
+    let root_secret = HolderSecret::generate(&mut root_rng);
+    let root_passport = blind_passport(
+        &mut root_rng,
+        &root_issuer,
+        &root_secret,
+        root_gate,
+        expiry,
+        7,
+    )
+    .await;
+    let (policy, _) = policies(&db, rulebook()).await;
+    let mut configuration = config(expiry, expiry);
+    configuration.passport.epoch = 7;
+    let engine = Community::new(
+        storage::LibsqlStorage::new(&db, scope(), 32).unwrap(),
+        vec![passport.issuer().clone(), root_issuer.public_key().clone()],
+        Parts {
+            membership: members(&db, clock.clone()),
+            gates: gates(&db),
+            policy,
+        },
+        configuration,
+    )
+    .unwrap();
+    bootstrap(&engine, &root_passport, &mut root_rng, NOW).await;
+    (engine, passport, rng, clock, directory)
 }
 
 impl<S: Storage> Fixture<S> {

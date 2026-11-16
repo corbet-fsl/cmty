@@ -2397,3 +2397,222 @@ async fn flush_rejects_second_publication_commit_failure() {
     // The failed second publication leaves the outbox pending for retry.
     assert_eq!(engine.membership().revocations(10).await.unwrap().len(), 1);
 }
+
+/// A fresh genuine verification of the fixture's own passport at `NOW`.
+async fn verified_now(f: &mut Fixture<storage::LibsqlStorage>) -> VerifiedPassport {
+    let (challenge, proof) = f.proof().await;
+    f.engine
+        .verify(&mut f.rng, &challenge, &proof, NOW)
+        .await
+        .unwrap()
+}
+
+/// Two passports that must be refused before any membership state is touched:
+/// the fixture's genuine passport presented off its verification instant, and
+/// a genuinely verified passport of another community, each with the instant
+/// the call is made at.
+async fn refused_passports(
+    f: &mut Fixture<storage::LibsqlStorage>,
+) -> Vec<(VerifiedPassport, u64)> {
+    let stale = verified_now(f).await;
+    let (_challenge, foreign, _db, _directory) = Box::pin(foreign_material()).await;
+    vec![(stale, NOW + 1), (foreign, NOW)]
+}
+
+const REFUSED_SEED: [u8; 32] = [22; 32];
+
+#[tokio::test(flavor = "multi_thread")]
+async fn initial_registration_refuses_foreign_and_stale_passports() {
+    let mut f = fixture(EXPIRY, EXPIRY).await;
+    for (p, now) in refused_passports(&mut f).await {
+        assert!(matches!(
+            f.engine
+                .begin_initial_registration(p, USER, REFUSED_SEED, now)
+                .await,
+            Err(Error::Passport)
+        ));
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn device_join_refuses_foreign_and_stale_passports() {
+    let mut f = fixture(EXPIRY, EXPIRY).await;
+    for (p, now) in refused_passports(&mut f).await {
+        assert!(matches!(
+            f.engine
+                .join_with_device_key(p, USER, device_key(21), REFUSED_SEED, now)
+                .await,
+            Err(Error::Passport)
+        ));
+    }
+    for (p, now) in refused_passports(&mut f).await {
+        assert!(matches!(
+            f.engine
+                .device_join_applied(p, device_key(21), REFUSED_SEED, now)
+                .await,
+            Err(Error::Passport)
+        ));
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn device_pairing_refuses_foreign_and_stale_passports() {
+    let mut f = fixture(EXPIRY, EXPIRY).await;
+    for (p, now) in refused_passports(&mut f).await {
+        assert!(matches!(
+            f.engine.add_device_key(p, device_key(21), now).await,
+            Err(Error::Passport)
+        ));
+    }
+    for (p, now) in refused_passports(&mut f).await {
+        assert!(matches!(
+            f.engine
+                .add_delegated_device_key(p, device_key(21), DEVICES[0], now)
+                .await,
+            Err(Error::Passport)
+        ));
+    }
+    for (p, now) in refused_passports(&mut f).await {
+        assert!(matches!(
+            f.engine.activate_device_key(p, device_key(21), now).await,
+            Err(Error::Passport)
+        ));
+    }
+}
+
+/// Verify the bare holder's passport at `NOW`.
+async fn verify_bare(
+    engine: &Engine<storage::LibsqlStorage>,
+    passport: &cpsd::Passport,
+    rng: &mut StdRng,
+) -> VerifiedPassport {
+    let challenge = engine.begin(rng, NOW).await.unwrap();
+    let proof = present(engine, passport, rng, &challenge, NOW).await;
+    engine.verify(rng, &challenge, &proof, NOW).await.unwrap()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn device_key_join_is_idempotent_and_refuses_another_key_or_seed() {
+    let key = device_key(31);
+    let seed = [32; 32];
+    let (engine, passport, mut rng, _clock, _directory) = bare_engine(EXPIRY).await;
+    // Never applied: nothing to report, and the read-only check changes nothing.
+    let p = verify_bare(&engine, &passport, &mut rng).await;
+    assert!(
+        engine
+            .device_join_applied(p, key, seed, NOW)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    let p = verify_bare(&engine, &passport, &mut rng).await;
+    let record = engine
+        .join_with_device_key(p, USER, key, seed, NOW)
+        .await
+        .unwrap();
+    // A retry with the same key and seed returns the same member.
+    let p = verify_bare(&engine, &passport, &mut rng).await;
+    assert_eq!(
+        engine
+            .join_with_device_key(p, USER, key, seed, NOW)
+            .await
+            .unwrap()
+            .subject(),
+        record.subject()
+    );
+    let p = verify_bare(&engine, &passport, &mut rng).await;
+    assert_eq!(
+        engine
+            .device_join_applied(p, key, seed, NOW)
+            .await
+            .unwrap()
+            .unwrap()
+            .subject(),
+        record.subject()
+    );
+    // Another key or another seed for the existing member is refused.
+    let p = verify_bare(&engine, &passport, &mut rng).await;
+    assert_eq!(
+        engine
+            .join_with_device_key(p, USER, device_key(33), seed, NOW)
+            .await
+            .unwrap_err(),
+        Error::Membership
+    );
+    let p = verify_bare(&engine, &passport, &mut rng).await;
+    assert!(
+        engine
+            .device_join_applied(p, key, [34; 32], NOW)
+            .await
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn stamped_pairing_adds_activates_and_delegates_device_keys() {
+    let key = device_key(41);
+    let seed = [42; 32];
+    let paired = device_key(43);
+    let delegated = device_key(44);
+    let (engine, passport, mut rng, _clock, _directory) = bare_engine(EXPIRY).await;
+    let p = verify_bare(&engine, &passport, &mut rng).await;
+    engine
+        .join_with_device_key(p, USER, key, seed, NOW)
+        .await
+        .unwrap();
+    // Step one registers the key PENDING; an equal retry succeeds and grants nothing.
+    for _ in 0..2 {
+        let p = verify_bare(&engine, &passport, &mut rng).await;
+        engine.add_device_key(p, paired, NOW).await.unwrap();
+    }
+    assert_eq!(
+        engine
+            .membership()
+            .device_key_state(USER, paired)
+            .await
+            .unwrap(),
+        Some(cmbr::DeviceKeyState::Pending)
+    );
+    // Step two activates it, idempotently.
+    for _ in 0..2 {
+        let p = verify_bare(&engine, &passport, &mut rng).await;
+        engine.activate_device_key(p, paired, NOW).await.unwrap();
+    }
+    assert_eq!(
+        engine
+            .membership()
+            .device_key_state(USER, paired)
+            .await
+            .unwrap(),
+        Some(cmbr::DeviceKeyState::Active)
+    );
+    // A delegated key needs an ACTIVE full host key of the same member.
+    let p = verify_bare(&engine, &passport, &mut rng).await;
+    engine
+        .add_delegated_device_key(p, delegated, key, NOW)
+        .await
+        .unwrap();
+    assert_eq!(
+        engine
+            .membership()
+            .device_key_class(USER, delegated)
+            .await
+            .unwrap(),
+        Some(cmbr::DeviceKeyClass::Delegated)
+    );
+    let p = verify_bare(&engine, &passport, &mut rng).await;
+    assert!(
+        engine
+            .add_delegated_device_key(p, device_key(45), device_key(46), NOW)
+            .await
+            .is_err()
+    );
+}
+
+/// A real, non-weak Ed25519 device public key, as a device registers it.
+fn device_key(seed: u8) -> [u8; 32] {
+    SigningKey::from_bytes(&[seed; 32])
+        .verifying_key()
+        .to_bytes()
+}
