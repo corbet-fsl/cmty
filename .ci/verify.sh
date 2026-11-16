@@ -29,18 +29,8 @@ echo "STAGE: test"
 # Genuine original native artifacts are test inputs, not member/account proofs.
 # Reuse only independently pinned retained producers; never provision runtimes. The checks and
 # snapshots are .ci/check-fixtures.sh (bash); each job takes its own verified copy.
-# The retained producers live under the runner's cache root; a job run from another state root
-# (CI_CACHE_ROOT is then only writable job state) finds them at CI_FIXTURE_ROOT or the shared
-# /caches/cargo of this host. The first root that holds them wins.
-retained=""
-for fixture_cache_root in "${CI_FIXTURE_ROOT:-}" "${CI_CACHE_ROOT:-}" "$HOME/.cache" /caches/cargo; do
-  candidate="$fixture_cache_root/ccid-cached/08a9478e457e604aa31f9a54/release-artifacts"
-  if [ -n "$fixture_cache_root" ] && [ -d "$candidate/gather-record-fixture-retained" ]; then
-    retained="$candidate"
-    break
-  fi
-done
-[ -n "$retained" ] || { echo "verify: retained fixtures not found (set CI_FIXTURE_ROOT)" >&2; exit 2; }
+fixture_cache_root="${CI_CACHE_ROOT:-$HOME/.cache}"
+retained="$fixture_cache_root/ccid-cached/08a9478e457e604aa31f9a54/release-artifacts"
 fixture_snapshot="$(mktemp -d)"
 trap 'rm -rf -- "$fixture_snapshot"' EXIT
 # The native worker and the SRS: the retained producer of the circuit group's source commit.
