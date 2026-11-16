@@ -567,3 +567,26 @@ targets = ["native"]
 [coverage.exclusions.evidence_sources]
 "src/community/accounting/authority.rs" = "67865b13d7262c727754aaa6bacda2b4fbc975b68fc861767265a6a86db27b09"
 "src/community.rs" = "cad5c4814af036bfa23b31b3f73b0f639168814ab3b46fe0baae3ded8ff45a73"
+
+[[coverage.exclusions]]
+file = "src/community/accounting/pin_change.rs"
+line = 89
+source = "let cgts::HostResponse::VerifiedPinChange(spent) = response else {"
+reason = "cgts@6a53482b481c48ca043dde47a57192662ca3a60b answers HostRequest::VerifyPinChange only with .map(HostResponse::VerifiedPinChange) (src/account.rs L58-60, sha256 2e034def39de818e2163f4af67ba9007db775d781374b6e77a5213e648fcda1d); the Combined service forwards it unchanged (src/account/enrollment.rs L69, sha256 bb0d0856001bd15753e4fe9d58f061dd0f39270d87356c7e6c5b8ab4d7fd4dbd; src/account/host.rs sha256 eb0fbf03bbe7bc194f6aa2ba8a860b2c8ac5e66cca9438a6b0694efd8376f6e7) and the service trait is private with those two implementations, so the else arm cannot execute. Approved by the manager on 2026-11-16 (arbiter ruling U, by cgts dispatch)."
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+branch = { block = 0, id = 1 }
+
+[coverage.exclusions.evidence_sources]
+"src/community/accounting/pin_change.rs" = "1cbf735c6519e49df1f301bde2b044f409e44a97afc17feef5a58515fa0e043c"
+
+[[coverage.exclusions]]
+file = "src/community/accounting/pin_change.rs"
+line = 90
+source = "return Err(Error::Gate);"
+reason = "Only reachable through the else arm of line 89, see that entry (cgts@6a53482b481c48ca043dde47a57192662ca3a60b answers VerifyPinChange only with HostResponse::VerifiedPinChange). Approved by the manager on 2026-11-16."
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+
+[coverage.exclusions.evidence_sources]
+"src/community/accounting/pin_change.rs" = "1cbf735c6519e49df1f301bde2b044f409e44a97afc17feef5a58515fa0e043c"
