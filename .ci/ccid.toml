@@ -529,7 +529,7 @@ branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
 "src/community/accounting/authority.rs" = "67865b13d7262c727754aaa6bacda2b4fbc975b68fc861767265a6a86db27b09"
-"src/community/accounting/enrollment.rs" = "c14f2c9d8e7f27c49acd8b81f30e079b1f037b163fb8e4b2117df10db382a84b"
+"src/community/accounting/enrollment.rs" = "5a5cd5457c7898a1619e55b5a78fa2a48e3747560d27850e6a4f17e237922260"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/authority.rs"
@@ -541,7 +541,7 @@ targets = ["native"]
 
 [coverage.exclusions.evidence_sources]
 "src/community/accounting/authority.rs" = "67865b13d7262c727754aaa6bacda2b4fbc975b68fc861767265a6a86db27b09"
-"src/community/accounting/enrollment.rs" = "c14f2c9d8e7f27c49acd8b81f30e079b1f037b163fb8e4b2117df10db382a84b"
+"src/community/accounting/enrollment.rs" = "5a5cd5457c7898a1619e55b5a78fa2a48e3747560d27850e6a4f17e237922260"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/authority.rs"
