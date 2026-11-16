@@ -520,14 +520,14 @@ targets = ["native"]
 file = "src/community/accounting/authority.rs"
 line = 305
 source = "if material.policy_epoch != snapshot.rules.policy_epoch {"
-reason = "balance_publication(now) verifies the header policyEpoch against epoch(now) (cplc@bf23b4f policy/balance.rs L55-79; cbcn@7d15de2 balance.rs L18-58). material.policy_epoch is the same JSON field (camelCase, deny_unknown_fields; cblc@97cb9d7 publication.rs L19-40). Every caller's snapshot.rules.policy_epoch is epoch(now) at that same now: prepare L250, capture_checkpoint and slot_current (enrollment.rs L192-248) and check L148 after L104-105. Locked dependency sources read for this proof (crate@lockrev path sha256): cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy/balance.rs sha256 0e4b1a063d76c4519b3d125123ea7ae14a3db4669d7512b5a009586b79513cfe; cbcn@7d15de2782e3b0392976cd01ab4fec28b6e6f572 src/balance.rs sha256 b44908f82a499856d55f979a01019dce43660bfcddb8e680b527d1259e63fd04; cblc@97cb9d7719eccd8303d192e91ff70a93508551ac src/publication.rs sha256 c6bdf3cd59551cb4f9ef8061cbdb4669e6c9faa37b1200c9bffc6abe71db5561;"
+reason = "balance_publication(now) verifies the header policyEpoch against epoch(now) (cplc@bf23b4f policy/balance.rs L55-79; cbcn@7d15de2 balance.rs L18-58). material.policy_epoch is the same JSON field (camelCase, deny_unknown_fields; cblc@97cb9d7 publication.rs L19-40). Every caller's snapshot.rules.policy_epoch is epoch(now) at that same now: prepare L250, capture_checkpoint and slot_current (enrollment.rs L198-280) and check L148 after L104-105. Locked dependency sources read for this proof (crate@lockrev path sha256): cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy/balance.rs sha256 0e4b1a063d76c4519b3d125123ea7ae14a3db4669d7512b5a009586b79513cfe; cbcn@7d15de2782e3b0392976cd01ab4fec28b6e6f572 src/balance.rs sha256 b44908f82a499856d55f979a01019dce43660bfcddb8e680b527d1259e63fd04; cblc@97cb9d7719eccd8303d192e91ff70a93508551ac src/publication.rs sha256 c6bdf3cd59551cb4f9ef8061cbdb4669e6c9faa37b1200c9bffc6abe71db5561;"
 evidence = "docs/COVERAGE.md#approved-exclusions"
 targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
 "src/community/accounting/authority.rs" = "afcf018b368e612a48a00974cb0ece54707df73c502829475c06549567386415"
-"src/community/accounting/enrollment.rs" = "395297e84dd81d2a7a986e94d743e72da7974120c4ec94acaec63de349a502fb"
+"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/authority.rs"
@@ -539,7 +539,7 @@ targets = ["native"]
 
 [coverage.exclusions.evidence_sources]
 "src/community/accounting/authority.rs" = "afcf018b368e612a48a00974cb0ece54707df73c502829475c06549567386415"
-"src/community/accounting/enrollment.rs" = "395297e84dd81d2a7a986e94d743e72da7974120c4ec94acaec63de349a502fb"
+"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/authority.rs"
@@ -592,7 +592,7 @@ targets = ["native"]
 # Exclusions ruled unreachable for the enrollment, settlement, publication and lifecycle owners (CMTYB-RULING, U sites). Dependency sources are cited in each reason with crate, Cargo.lock rev, path and sha256.
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
-line = 113
+line = 119
 source = "let cgts::HostResponse::PendingCheckpoint(pending) = response else {"
 reason = "Every HostRequest of this call is answered by the combined cgts service with the one matching HostResponse variant (cgts@6a53482 account.rs L15-99, account/enrollment.rs L28-70, account/host.rs L117-140); an owner without enrollment answers UnsupportedCapability, an error and not another variant; Service is a private trait so there are no other implementations. PrepareCheckpoint is answered with PendingCheckpoint. Locked dependency sources read for this proof (crate@lockrev path sha256): cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account.rs sha256 2e034def39de818e2163f4af67ba9007db775d781374b6e77a5213e648fcda1d; cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account/enrollment.rs sha256 bb0d0856001bd15753e4fe9d58f061dd0f39270d87356c7e6c5b8ab4d7fd4dbd; cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account/host.rs sha256 eb0fbf03bbe7bc194f6aa2ba8a860b2c8ac5e66cca9438a6b0694efd8376f6e7;"
 evidence = "docs/COVERAGE.md#approved-exclusions"
@@ -600,22 +600,22 @@ targets = ["native"]
 branch = { block = 0, id = 1 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "395297e84dd81d2a7a986e94d743e72da7974120c4ec94acaec63de349a502fb"
+"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
-line = 114
+line = 120
 source = "return Err(Error::Reconcile);"
-reason = "Only the mismatch arm of the PrepareCheckpoint response at line 113. Every HostRequest of this call is answered by the combined cgts service with the one matching HostResponse variant (cgts@6a53482 account.rs L15-99, account/enrollment.rs L28-70, account/host.rs L117-140); an owner without enrollment answers UnsupportedCapability, an error and not another variant; Service is a private trait so there are no other implementations. Locked dependency sources read for this proof (crate@lockrev path sha256): cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account.rs sha256 2e034def39de818e2163f4af67ba9007db775d781374b6e77a5213e648fcda1d; cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account/enrollment.rs sha256 bb0d0856001bd15753e4fe9d58f061dd0f39270d87356c7e6c5b8ab4d7fd4dbd; cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account/host.rs sha256 eb0fbf03bbe7bc194f6aa2ba8a860b2c8ac5e66cca9438a6b0694efd8376f6e7;"
+reason = "Only the mismatch arm of the PrepareCheckpoint response at line 119. Every HostRequest of this call is answered by the combined cgts service with the one matching HostResponse variant (cgts@6a53482 account.rs L15-99, account/enrollment.rs L28-70, account/host.rs L117-140); an owner without enrollment answers UnsupportedCapability, an error and not another variant; Service is a private trait so there are no other implementations. Locked dependency sources read for this proof (crate@lockrev path sha256): cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account.rs sha256 2e034def39de818e2163f4af67ba9007db775d781374b6e77a5213e648fcda1d; cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account/enrollment.rs sha256 bb0d0856001bd15753e4fe9d58f061dd0f39270d87356c7e6c5b8ab4d7fd4dbd; cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account/host.rs sha256 eb0fbf03bbe7bc194f6aa2ba8a860b2c8ac5e66cca9438a6b0694efd8376f6e7;"
 evidence = "docs/COVERAGE.md#approved-exclusions"
 targets = ["native"]
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "395297e84dd81d2a7a986e94d743e72da7974120c4ec94acaec63de349a502fb"
+"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
-line = 127
+line = 133
 source = "let cgts::HostResponse::InstalledCheckpoint(installed) = response else {"
 reason = "Every HostRequest of this call is answered by the combined cgts service with the one matching HostResponse variant (cgts@6a53482 account.rs L15-99, account/enrollment.rs L28-70, account/host.rs L117-140); an owner without enrollment answers UnsupportedCapability, an error and not another variant; Service is a private trait so there are no other implementations. InstallCheckpoint is answered with InstalledCheckpoint. Locked dependency sources read for this proof (crate@lockrev path sha256): cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account.rs sha256 2e034def39de818e2163f4af67ba9007db775d781374b6e77a5213e648fcda1d; cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account/enrollment.rs sha256 bb0d0856001bd15753e4fe9d58f061dd0f39270d87356c7e6c5b8ab4d7fd4dbd; cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account/host.rs sha256 eb0fbf03bbe7bc194f6aa2ba8a860b2c8ac5e66cca9438a6b0694efd8376f6e7;"
 evidence = "docs/COVERAGE.md#approved-exclusions"
@@ -623,22 +623,22 @@ targets = ["native"]
 branch = { block = 0, id = 1 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "395297e84dd81d2a7a986e94d743e72da7974120c4ec94acaec63de349a502fb"
+"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
-line = 128
+line = 134
 source = "return Err(Error::Reconcile);"
-reason = "Only the mismatch arm of the InstallCheckpoint response at line 127; see that entry. Locked dependency sources read for this proof (crate@lockrev path sha256): cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account.rs sha256 2e034def39de818e2163f4af67ba9007db775d781374b6e77a5213e648fcda1d; cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account/enrollment.rs sha256 bb0d0856001bd15753e4fe9d58f061dd0f39270d87356c7e6c5b8ab4d7fd4dbd; cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account/host.rs sha256 eb0fbf03bbe7bc194f6aa2ba8a860b2c8ac5e66cca9438a6b0694efd8376f6e7;"
+reason = "Only the mismatch arm of the InstallCheckpoint response at line 133; see that entry. Locked dependency sources read for this proof (crate@lockrev path sha256): cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account.rs sha256 2e034def39de818e2163f4af67ba9007db775d781374b6e77a5213e648fcda1d; cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account/enrollment.rs sha256 bb0d0856001bd15753e4fe9d58f061dd0f39270d87356c7e6c5b8ab4d7fd4dbd; cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account/host.rs sha256 eb0fbf03bbe7bc194f6aa2ba8a860b2c8ac5e66cca9438a6b0694efd8376f6e7;"
 evidence = "docs/COVERAGE.md#approved-exclusions"
 targets = ["native"]
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "395297e84dd81d2a7a986e94d743e72da7974120c4ec94acaec63de349a502fb"
+"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
-line = 138
+line = 144
 source = "let cgts::HostResponse::EnrollmentCheckpoint(Some(publication)) = response else {"
 reason = "Every HostRequest of this call is answered by the combined cgts service with the one matching HostResponse variant (cgts@6a53482 account.rs L15-99, account/enrollment.rs L28-70, account/host.rs L117-140); an owner without enrollment answers UnsupportedCapability, an error and not another variant; Service is a private trait so there are no other implementations. AcknowledgeCheckpoint is answered with EnrollmentCheckpoint(Some(..)), never None. Locked dependency sources read for this proof (crate@lockrev path sha256): cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account.rs sha256 2e034def39de818e2163f4af67ba9007db775d781374b6e77a5213e648fcda1d; cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account/enrollment.rs sha256 bb0d0856001bd15753e4fe9d58f061dd0f39270d87356c7e6c5b8ab4d7fd4dbd; cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account/host.rs sha256 eb0fbf03bbe7bc194f6aa2ba8a860b2c8ac5e66cca9438a6b0694efd8376f6e7;"
 evidence = "docs/COVERAGE.md#approved-exclusions"
@@ -646,22 +646,22 @@ targets = ["native"]
 branch = { block = 0, id = 1 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "395297e84dd81d2a7a986e94d743e72da7974120c4ec94acaec63de349a502fb"
+"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
-line = 139
+line = 145
 source = "return Err(Error::Reconcile);"
-reason = "Only the mismatch arm at line 138; see that entry. Locked dependency sources read for this proof (crate@lockrev path sha256): cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account.rs sha256 2e034def39de818e2163f4af67ba9007db775d781374b6e77a5213e648fcda1d; cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account/enrollment.rs sha256 bb0d0856001bd15753e4fe9d58f061dd0f39270d87356c7e6c5b8ab4d7fd4dbd; cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account/host.rs sha256 eb0fbf03bbe7bc194f6aa2ba8a860b2c8ac5e66cca9438a6b0694efd8376f6e7;"
+reason = "Only the mismatch arm at line 144; see that entry. Locked dependency sources read for this proof (crate@lockrev path sha256): cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account.rs sha256 2e034def39de818e2163f4af67ba9007db775d781374b6e77a5213e648fcda1d; cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account/enrollment.rs sha256 bb0d0856001bd15753e4fe9d58f061dd0f39270d87356c7e6c5b8ab4d7fd4dbd; cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account/host.rs sha256 eb0fbf03bbe7bc194f6aa2ba8a860b2c8ac5e66cca9438a6b0694efd8376f6e7;"
 evidence = "docs/COVERAGE.md#approved-exclusions"
 targets = ["native"]
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "395297e84dd81d2a7a986e94d743e72da7974120c4ec94acaec63de349a502fb"
+"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
-line = 163
+line = 169
 source = "let cgts::HostResponse::EnrollmentCheckpoint(publication) = response else {"
 reason = "Every HostRequest of this call is answered by the combined cgts service with the one matching HostResponse variant (cgts@6a53482 account.rs L15-99, account/enrollment.rs L28-70, account/host.rs L117-140); an owner without enrollment answers UnsupportedCapability, an error and not another variant; Service is a private trait so there are no other implementations. EnrollmentCheckpoint{slot} is answered with EnrollmentCheckpoint(Option). Locked dependency sources read for this proof (crate@lockrev path sha256): cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account.rs sha256 2e034def39de818e2163f4af67ba9007db775d781374b6e77a5213e648fcda1d; cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account/enrollment.rs sha256 bb0d0856001bd15753e4fe9d58f061dd0f39270d87356c7e6c5b8ab4d7fd4dbd; cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account/host.rs sha256 eb0fbf03bbe7bc194f6aa2ba8a860b2c8ac5e66cca9438a6b0694efd8376f6e7;"
 evidence = "docs/COVERAGE.md#approved-exclusions"
@@ -669,22 +669,22 @@ targets = ["native"]
 branch = { block = 0, id = 1 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "395297e84dd81d2a7a986e94d743e72da7974120c4ec94acaec63de349a502fb"
-
-[[coverage.exclusions]]
-file = "src/community/accounting/enrollment.rs"
-line = 164
-source = "return Err(Error::Reconcile);"
-reason = "Only the mismatch arm at line 163; see that entry. Locked dependency sources read for this proof (crate@lockrev path sha256): cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account.rs sha256 2e034def39de818e2163f4af67ba9007db775d781374b6e77a5213e648fcda1d; cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account/enrollment.rs sha256 bb0d0856001bd15753e4fe9d58f061dd0f39270d87356c7e6c5b8ab4d7fd4dbd; cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account/host.rs sha256 eb0fbf03bbe7bc194f6aa2ba8a860b2c8ac5e66cca9438a6b0694efd8376f6e7;"
-evidence = "docs/COVERAGE.md#approved-exclusions"
-targets = ["native"]
-
-[coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "395297e84dd81d2a7a986e94d743e72da7974120c4ec94acaec63de349a502fb"
+"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
 line = 170
+source = "return Err(Error::Reconcile);"
+reason = "Only the mismatch arm at line 169; see that entry. Locked dependency sources read for this proof (crate@lockrev path sha256): cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account.rs sha256 2e034def39de818e2163f4af67ba9007db775d781374b6e77a5213e648fcda1d; cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account/enrollment.rs sha256 bb0d0856001bd15753e4fe9d58f061dd0f39270d87356c7e6c5b8ab4d7fd4dbd; cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account/host.rs sha256 eb0fbf03bbe7bc194f6aa2ba8a860b2c8ac5e66cca9438a6b0694efd8376f6e7;"
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+
+[coverage.exclusions.evidence_sources]
+"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
+
+[[coverage.exclusions]]
+file = "src/community/accounting/enrollment.rs"
+line = 176
 source = "if !state.valid {"
 reason = "HostRequest::EnrollmentCheckpoint carries no authority (cgts@6a53482 account/enrollment.rs L62-65) and cblc checkpoint(slot) enters no authority scope (cblc@97cb9d7 enrollment/service.rs, storage/authority.rs L92-101: an idle scope means no authority), so check and boundary_crossed never run and state.valid stays as captured (true). Locked dependency sources read for this proof (crate@lockrev path sha256): cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account/enrollment.rs sha256 bb0d0856001bd15753e4fe9d58f061dd0f39270d87356c7e6c5b8ab4d7fd4dbd; cblc@97cb9d7719eccd8303d192e91ff70a93508551ac src/enrollment/service.rs sha256 35f071816f94163fe00d37198c9ab512530b4a25a49dc011d8960aee9f92d553; cblc@97cb9d7719eccd8303d192e91ff70a93508551ac src/storage/authority.rs sha256 cf990074ce3705f3db47b0c709dff3b2469e5edddec93a1320cbe8ead224b888;"
 evidence = "docs/COVERAGE.md#approved-exclusions"
@@ -692,61 +692,61 @@ targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "395297e84dd81d2a7a986e94d743e72da7974120c4ec94acaec63de349a502fb"
+"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
-line = 171
+line = 177
 source = "return Err(Error::Reconcile);"
-reason = "Only reachable through the invalid state at line 170 branch 0; see that entry. Locked dependency sources read for this proof (crate@lockrev path sha256): cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account/enrollment.rs sha256 bb0d0856001bd15753e4fe9d58f061dd0f39270d87356c7e6c5b8ab4d7fd4dbd; cblc@97cb9d7719eccd8303d192e91ff70a93508551ac src/enrollment/service.rs sha256 35f071816f94163fe00d37198c9ab512530b4a25a49dc011d8960aee9f92d553; cblc@97cb9d7719eccd8303d192e91ff70a93508551ac src/storage/authority.rs sha256 cf990074ce3705f3db47b0c709dff3b2469e5edddec93a1320cbe8ead224b888;"
+reason = "Only reachable through the invalid state at line 176 branch 0; see that entry. Locked dependency sources read for this proof (crate@lockrev path sha256): cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account/enrollment.rs sha256 bb0d0856001bd15753e4fe9d58f061dd0f39270d87356c7e6c5b8ab4d7fd4dbd; cblc@97cb9d7719eccd8303d192e91ff70a93508551ac src/enrollment/service.rs sha256 35f071816f94163fe00d37198c9ab512530b4a25a49dc011d8960aee9f92d553; cblc@97cb9d7719eccd8303d192e91ff70a93508551ac src/storage/authority.rs sha256 cf990074ce3705f3db47b0c709dff3b2469e5edddec93a1320cbe8ead224b888;"
 evidence = "docs/COVERAGE.md#approved-exclusions"
 targets = ["native"]
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "395297e84dd81d2a7a986e94d743e72da7974120c4ec94acaec63de349a502fb"
+"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
-line = 192
+line = 198
 source = "if !same_expectation(&expected, &state.expected)"
-reason = "Every field of current_enrollment comes from the same captured snapshot (community, epoch, passport digest), the in-memory signer ring, or the in-memory Balance cose under the held guard (cplc@bf23b4f policy.rs L119-127, L177-184, policy/balance.rs L55-79; csgn@e33d6c9 storage.rs L224-230); a tampered cplc store fails current() with an error at line 191 first. Locked dependency sources read for this proof (crate@lockrev path sha256): cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy.rs sha256 15c707a5051bf0b20e43450fd85c6b980b71422946b728db9af77dd55c3d5307; cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy/balance.rs sha256 0e4b1a063d76c4519b3d125123ea7ae14a3db4669d7512b5a009586b79513cfe; csgn@e33d6c943d83328ee91f7804d833c9d3be3ac4cf src/storage.rs sha256 eb03f586480deb0169990bb1aed4b68f100fa5503f43df1016f1c2c62a1f1348;"
+reason = "Every field of current_enrollment comes from the same captured snapshot (community, epoch, passport digest), the in-memory signer ring, or the in-memory Balance cose under the held guard (cplc@bf23b4f policy.rs L119-127, L177-184, policy/balance.rs L55-79; csgn@e33d6c9 storage.rs L224-230); a tampered cplc store fails current() with an error at line 197 first. Locked dependency sources read for this proof (crate@lockrev path sha256): cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy.rs sha256 15c707a5051bf0b20e43450fd85c6b980b71422946b728db9af77dd55c3d5307; cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy/balance.rs sha256 0e4b1a063d76c4519b3d125123ea7ae14a3db4669d7512b5a009586b79513cfe; csgn@e33d6c943d83328ee91f7804d833c9d3be3ac4cf src/storage.rs sha256 eb03f586480deb0169990bb1aed4b68f100fa5503f43df1016f1c2c62a1f1348;"
 evidence = "docs/COVERAGE.md#approved-exclusions"
 targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "395297e84dd81d2a7a986e94d743e72da7974120c4ec94acaec63de349a502fb"
+"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
 "src/community/accounting/authority.rs" = "afcf018b368e612a48a00974cb0ece54707df73c502829475c06549567386415"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
-line = 193
+line = 199
 source = "|| at"
-reason = "snapshot_locked(at) refuses valid_until <= at and passport.valid_until <= at (community.rs L873-879) at line 189, before line 193; ensure_unchanged pins those two values to the captured ones (types.rs L60-69)."
+reason = "snapshot_locked(at) refuses valid_until <= at and passport.valid_until <= at (community.rs L873-879) at line 195, before line 199; ensure_unchanged pins those two values to the captured ones (types.rs L60-69)."
 evidence = "docs/COVERAGE.md#approved-exclusions"
 targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "395297e84dd81d2a7a986e94d743e72da7974120c4ec94acaec63de349a502fb"
+"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
 "src/community.rs" = "cad5c4814af036bfa23b31b3f73b0f639168814ab3b46fe0baae3ded8ff45a73"
 "src/types.rs" = "b6b2b7fa8beebb2fa5779eb8d086d9d011911b37b65514952740b5cc0b75cb29"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
-line = 199
+line = 205
 source = "return Err(Error::Reconcile);"
-reason = "The disjunction of lines 192 and 193; see those entries. Locked dependency sources read for this proof (crate@lockrev path sha256): cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy.rs sha256 15c707a5051bf0b20e43450fd85c6b980b71422946b728db9af77dd55c3d5307; cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy/balance.rs sha256 0e4b1a063d76c4519b3d125123ea7ae14a3db4669d7512b5a009586b79513cfe; csgn@e33d6c943d83328ee91f7804d833c9d3be3ac4cf src/storage.rs sha256 eb03f586480deb0169990bb1aed4b68f100fa5503f43df1016f1c2c62a1f1348;"
+reason = "The disjunction of lines 198 and 199; see those entries. Locked dependency sources read for this proof (crate@lockrev path sha256): cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy.rs sha256 15c707a5051bf0b20e43450fd85c6b980b71422946b728db9af77dd55c3d5307; cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy/balance.rs sha256 0e4b1a063d76c4519b3d125123ea7ae14a3db4669d7512b5a009586b79513cfe; csgn@e33d6c943d83328ee91f7804d833c9d3be3ac4cf src/storage.rs sha256 eb03f586480deb0169990bb1aed4b68f100fa5503f43df1016f1c2c62a1f1348;"
 evidence = "docs/COVERAGE.md#approved-exclusions"
 targets = ["native"]
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "395297e84dd81d2a7a986e94d743e72da7974120c4ec94acaec63de349a502fb"
+"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
 "src/community/accounting/authority.rs" = "afcf018b368e612a48a00974cb0ece54707df73c502829475c06549567386415"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
-line = 330
+line = 362
 source = "if rules.community != state.snapshot.rules.community"
 reason = "settings() builds the community from the same state.community argument (crbk@3e4fdae storage.rs L51-66, cplc@bf23b4f policy.rs L242-249), so the rules community can never differ from the captured one. Locked dependency sources read for this proof (crate@lockrev path sha256): crbk@3e4fdae8857f6e9b44df5e1eb0ab1973c32060a4 src/storage.rs sha256 335b296896ce655bb6ef1233741113093386b37ee5862485f4380e0e55b67c42; cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy.rs sha256 15c707a5051bf0b20e43450fd85c6b980b71422946b728db9af77dd55c3d5307;"
 evidence = "docs/COVERAGE.md#approved-exclusions"
@@ -754,23 +754,23 @@ targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "395297e84dd81d2a7a986e94d743e72da7974120c4ec94acaec63de349a502fb"
+"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
-line = 334
+line = 366
 source = "|| u64::from("
-reason = "schema() reads the in-memory state (cplc@bf23b4f policy.rs L119-139, L231-233); a tampered cplc store makes settings() at line 329 fail first (current() conflict). Locked dependency sources read for this proof (crate@lockrev path sha256): cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy.rs sha256 15c707a5051bf0b20e43450fd85c6b980b71422946b728db9af77dd55c3d5307;"
+reason = "schema() reads the in-memory state (cplc@bf23b4f policy.rs L119-139, L231-233); a tampered cplc store makes settings() at line 361 fail first (current() conflict). Locked dependency sources read for this proof (crate@lockrev path sha256): cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy.rs sha256 15c707a5051bf0b20e43450fd85c6b980b71422946b728db9af77dd55c3d5307;"
 evidence = "docs/COVERAGE.md#approved-exclusions"
 targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "395297e84dd81d2a7a986e94d743e72da7974120c4ec94acaec63de349a502fb"
+"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
-line = 342
+line = 374
 source = "|| state.policy.key_ring().map_err(policy_error)?.to_cbor()"
 reason = "The signer ring is in memory and changes only through update(&mut) (cplc@bf23b4f policy.rs L177-184; csgn@e33d6c9 storage.rs L224-230); signing does not change its CBOR (csgn signer.rs L172-210). Locked dependency sources read for this proof (crate@lockrev path sha256): cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy.rs sha256 15c707a5051bf0b20e43450fd85c6b980b71422946b728db9af77dd55c3d5307; csgn@e33d6c943d83328ee91f7804d833c9d3be3ac4cf src/storage.rs sha256 eb03f586480deb0169990bb1aed4b68f100fa5503f43df1016f1c2c62a1f1348; csgn@e33d6c943d83328ee91f7804d833c9d3be3ac4cf src/signer.rs sha256 17758e76f3f8928538f3bd86661b9e5c4bbf6ae36d69a57cf5df52890f151630;"
 evidence = "docs/COVERAGE.md#approved-exclusions"
@@ -778,80 +778,80 @@ targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "395297e84dd81d2a7a986e94d743e72da7974120c4ec94acaec63de349a502fb"
+"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
-line = 348
+line = 380
 source = "if !same_expectation(&current, &state.expected) {"
-reason = "Same as line 192, evaluated at the decision second: every field comes from the captured snapshot, the in-memory ring or the in-memory Balance cose under the held guard. Locked dependency sources read for this proof (crate@lockrev path sha256): cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy.rs sha256 15c707a5051bf0b20e43450fd85c6b980b71422946b728db9af77dd55c3d5307; cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy/balance.rs sha256 0e4b1a063d76c4519b3d125123ea7ae14a3db4669d7512b5a009586b79513cfe; csgn@e33d6c943d83328ee91f7804d833c9d3be3ac4cf src/storage.rs sha256 eb03f586480deb0169990bb1aed4b68f100fa5503f43df1016f1c2c62a1f1348;"
+reason = "Same as line 198, evaluated at the decision second: every field comes from the captured snapshot, the in-memory ring or the in-memory Balance cose under the held guard. Locked dependency sources read for this proof (crate@lockrev path sha256): cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy.rs sha256 15c707a5051bf0b20e43450fd85c6b980b71422946b728db9af77dd55c3d5307; cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy/balance.rs sha256 0e4b1a063d76c4519b3d125123ea7ae14a3db4669d7512b5a009586b79513cfe; csgn@e33d6c943d83328ee91f7804d833c9d3be3ac4cf src/storage.rs sha256 eb03f586480deb0169990bb1aed4b68f100fa5503f43df1016f1c2c62a1f1348;"
 evidence = "docs/COVERAGE.md#approved-exclusions"
 targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "395297e84dd81d2a7a986e94d743e72da7974120c4ec94acaec63de349a502fb"
+"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
 "src/community/accounting/authority.rs" = "afcf018b368e612a48a00974cb0ece54707df73c502829475c06549567386415"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
-line = 349
+line = 381
 source = "return Err(Error::Policy);"
-reason = "Only reachable through the expectation mismatch at line 348; see that entry. Locked dependency sources read for this proof (crate@lockrev path sha256): cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy.rs sha256 15c707a5051bf0b20e43450fd85c6b980b71422946b728db9af77dd55c3d5307; cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy/balance.rs sha256 0e4b1a063d76c4519b3d125123ea7ae14a3db4669d7512b5a009586b79513cfe; csgn@e33d6c943d83328ee91f7804d833c9d3be3ac4cf src/storage.rs sha256 eb03f586480deb0169990bb1aed4b68f100fa5503f43df1016f1c2c62a1f1348;"
+reason = "Only reachable through the expectation mismatch at line 380; see that entry. Locked dependency sources read for this proof (crate@lockrev path sha256): cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy.rs sha256 15c707a5051bf0b20e43450fd85c6b980b71422946b728db9af77dd55c3d5307; cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy/balance.rs sha256 0e4b1a063d76c4519b3d125123ea7ae14a3db4669d7512b5a009586b79513cfe; csgn@e33d6c943d83328ee91f7804d833c9d3be3ac4cf src/storage.rs sha256 eb03f586480deb0169990bb1aed4b68f100fa5503f43df1016f1c2c62a1f1348;"
 evidence = "docs/COVERAGE.md#approved-exclusions"
 targets = ["native"]
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "395297e84dd81d2a7a986e94d743e72da7974120c4ec94acaec63de349a502fb"
+"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
 "src/community/accounting/authority.rs" = "afcf018b368e612a48a00974cb0ece54707df73c502829475c06549567386415"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
-line = 355
+line = 387
 source = "a.trust.community_id == b.trust.community_id"
-reason = "same_expectation is called only at lines 192 and 348 and in both places receives equal expectations (see those entries); the four conjuncts of lines 355-358 therefore never fail."
+reason = "same_expectation is called only at lines 198 and 380 and in both places receives equal expectations (see those entries); the four conjuncts of lines 387-390 therefore never fail."
 evidence = "docs/COVERAGE.md#approved-exclusions"
 targets = ["native"]
 branch = { block = 0, id = 1 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "395297e84dd81d2a7a986e94d743e72da7974120c4ec94acaec63de349a502fb"
+"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
-line = 356
+line = 388
 source = "&& a.trust.policy_digest == b.trust.policy_digest"
-reason = "As line 355."
+reason = "As line 387."
 evidence = "docs/COVERAGE.md#approved-exclusions"
 targets = ["native"]
 branch = { block = 0, id = 1 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "395297e84dd81d2a7a986e94d743e72da7974120c4ec94acaec63de349a502fb"
+"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
-line = 357
+line = 389
 source = "&& a.trust.policy_keys.to_cbor() == b.trust.policy_keys.to_cbor()"
-reason = "As line 355."
+reason = "As line 387."
 evidence = "docs/COVERAGE.md#approved-exclusions"
 targets = ["native"]
 branch = { block = 0, id = 1 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "395297e84dd81d2a7a986e94d743e72da7974120c4ec94acaec63de349a502fb"
+"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/enrollment.rs"
-line = 358
+line = 390
 source = "&& a.policy_epoch == b.policy_epoch"
-reason = "As line 355."
+reason = "As line 387."
 evidence = "docs/COVERAGE.md#approved-exclusions"
 targets = ["native"]
 branch = { block = 0, id = 1 }
 
 [coverage.exclusions.evidence_sources]
-"src/community/accounting/enrollment.rs" = "395297e84dd81d2a7a986e94d743e72da7974120c4ec94acaec63de349a502fb"
+"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/settlement.rs"
@@ -903,40 +903,40 @@ targets = ["native"]
 file = "src/community/accounting/settlement/current.rs"
 line = 133
 source = "if rules.community != publication.snapshot.rules.community"
-reason = "As enrollment.rs line 330: the rules community is built from the same state.community argument. Locked dependency sources read for this proof (crate@lockrev path sha256): crbk@3e4fdae8857f6e9b44df5e1eb0ab1973c32060a4 src/storage.rs sha256 335b296896ce655bb6ef1233741113093386b37ee5862485f4380e0e55b67c42; cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy.rs sha256 15c707a5051bf0b20e43450fd85c6b980b71422946b728db9af77dd55c3d5307;"
+reason = "As enrollment.rs line 362: the rules community is built from the same state.community argument. Locked dependency sources read for this proof (crate@lockrev path sha256): crbk@3e4fdae8857f6e9b44df5e1eb0ab1973c32060a4 src/storage.rs sha256 335b296896ce655bb6ef1233741113093386b37ee5862485f4380e0e55b67c42; cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy.rs sha256 15c707a5051bf0b20e43450fd85c6b980b71422946b728db9af77dd55c3d5307;"
 evidence = "docs/COVERAGE.md#approved-exclusions"
 targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
 "src/community/accounting/settlement/current.rs" = "ba6ce6cbed7e331cd2e2c04b7f769cd60562907ff2fd07564dda93a6f4cbabd8"
-"src/community/accounting/enrollment.rs" = "395297e84dd81d2a7a986e94d743e72da7974120c4ec94acaec63de349a502fb"
+"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/settlement/current.rs"
 line = 137
 source = "|| policy.key_ring().map_err(policy_error)?.to_cbor()"
-reason = "As enrollment.rs line 342: the in-memory signer ring cannot change under the held guard. Locked dependency sources read for this proof (crate@lockrev path sha256): cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy.rs sha256 15c707a5051bf0b20e43450fd85c6b980b71422946b728db9af77dd55c3d5307; csgn@e33d6c943d83328ee91f7804d833c9d3be3ac4cf src/storage.rs sha256 eb03f586480deb0169990bb1aed4b68f100fa5503f43df1016f1c2c62a1f1348;"
+reason = "As enrollment.rs line 374: the in-memory signer ring cannot change under the held guard. Locked dependency sources read for this proof (crate@lockrev path sha256): cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy.rs sha256 15c707a5051bf0b20e43450fd85c6b980b71422946b728db9af77dd55c3d5307; csgn@e33d6c943d83328ee91f7804d833c9d3be3ac4cf src/storage.rs sha256 eb03f586480deb0169990bb1aed4b68f100fa5503f43df1016f1c2c62a1f1348;"
 evidence = "docs/COVERAGE.md#approved-exclusions"
 targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
 "src/community/accounting/settlement/current.rs" = "ba6ce6cbed7e331cd2e2c04b7f769cd60562907ff2fd07564dda93a6f4cbabd8"
-"src/community/accounting/enrollment.rs" = "395297e84dd81d2a7a986e94d743e72da7974120c4ec94acaec63de349a502fb"
+"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/settlement/current.rs"
 line = 139
 source = "|| u64::from("
-reason = "As enrollment.rs line 334: schema() reads in-memory state. Locked dependency sources read for this proof (crate@lockrev path sha256): cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy.rs sha256 15c707a5051bf0b20e43450fd85c6b980b71422946b728db9af77dd55c3d5307;"
+reason = "As enrollment.rs line 366: schema() reads in-memory state. Locked dependency sources read for this proof (crate@lockrev path sha256): cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy.rs sha256 15c707a5051bf0b20e43450fd85c6b980b71422946b728db9af77dd55c3d5307;"
 evidence = "docs/COVERAGE.md#approved-exclusions"
 targets = ["native"]
 branch = { block = 0, id = 0 }
 
 [coverage.exclusions.evidence_sources]
 "src/community/accounting/settlement/current.rs" = "ba6ce6cbed7e331cd2e2c04b7f769cd60562907ff2fd07564dda93a6f4cbabd8"
-"src/community/accounting/enrollment.rs" = "395297e84dd81d2a7a986e94d743e72da7974120c4ec94acaec63de349a502fb"
+"src/community/accounting/enrollment.rs" = "16eb1c8f364aa7c6bfb1532b35afcce958fd8358fe6ebd7846e99ed4b2ecac2d"
 
 [[coverage.exclusions]]
 file = "src/community/accounting/settlement/current.rs"
