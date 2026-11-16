@@ -2951,3 +2951,27 @@ async fn a_community_without_the_voucher_gate_admits_its_founder_without_the_fou
     let outcome = bootstrap_with(&engine, &root, &mut root_rng, NOW, None).await;
     assert!(matches!(outcome, Outcome::Issued(_)));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_member_who_is_not_the_recorded_creator_gets_no_founding_step() {
+    let mut f = fixture(EXPIRY, EXPIRY).await;
+    let (challenge, proof) = f.proof().await;
+    let result = f
+        .engine
+        .finish(
+            &mut f.rng,
+            &challenge,
+            &proof,
+            Admission {
+                authentication: &f.auth.authentication,
+                devices: &DEVICES,
+                lease: crgs::YearMonth::new(2027, 9).unwrap(),
+                session: &f.session,
+                creation: Some("not-the-recorded-creation"),
+            },
+            NOW,
+        )
+        .await;
+    // No founding voucher stands in for the gate, and the creation commitment does not match.
+    assert!(result.is_err(), "{:?}", result.map(|_| ()));
+}
