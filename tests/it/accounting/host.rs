@@ -281,7 +281,7 @@ mod pin_change {
             f.engine
                 .change_pin(
                     &f.auth.authentication,
-                    change("restricted-field", expected.clone()),
+                    change("restricted-field", expected),
                     NOW,
                     || NOW
                 )
@@ -293,7 +293,7 @@ mod pin_change {
             f.engine
                 .change_pin(
                     &f.auth.authentication,
-                    change("no-such-field", expected.clone()),
+                    change("no-such-field", expected),
                     NOW + 100,
                     || NOW
                 )
@@ -306,7 +306,7 @@ mod pin_change {
             f.engine
                 .change_pin(
                     &f.auth.authentication,
-                    change("restricted-field", expected.clone()),
+                    change("restricted-field", expected),
                     NOW + 100,
                     move || {
                         if ticks.fetch_add(1, Ordering::SeqCst) == 0 {
@@ -325,7 +325,7 @@ mod pin_change {
             f.engine
                 .change_pin(
                     &f.auth.authentication,
-                    change("restricted-field", expected.clone()),
+                    change("restricted-field", expected),
                     NOW + 5,
                     move || {
                         if ticks.fetch_add(1, Ordering::SeqCst) < 4 {
@@ -346,7 +346,7 @@ mod pin_change {
                     &f.auth.authentication,
                     PinChange {
                         field: "restricted-field",
-                        expected: expected.clone(),
+                        expected,
                         replacement: &foreign,
                         evidence: b"x",
                     },
@@ -364,7 +364,7 @@ mod pin_change {
                     &f.auth.authentication,
                     PinChange {
                         field: "restricted-field",
-                        expected: expected.clone(),
+                        expected,
                         replacement: &replacement,
                         evidence: &huge,
                     },
