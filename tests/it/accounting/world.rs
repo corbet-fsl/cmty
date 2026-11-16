@@ -220,7 +220,7 @@ pub(super) fn world_ledger(
     .unwrap()
     .with_extensions(
         serde_json::from_value(world.manifest["extension"].clone()).unwrap(),
-        NativeExtensionVerifier::new(options.clone(), options, artifacts(&world)).unwrap(),
+        NativeExtensionVerifier::new(options.clone(), options, artifacts(world)).unwrap(),
         ExtensionLimits {
             global_burst: 1000,
             subject_burst: 500,
