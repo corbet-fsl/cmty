@@ -69,3 +69,476 @@ targets = ["native"]
 
 [coverage.exclusions.evidence_sources]
 "src/community/accounting.rs" = "94e064ca73f54d44be6166bc838bb1840524bfaa6280458d6873229ba4015523"
+
+# Unreachable defensive guards ruled U by the independent arbiter (opus-review-revslot UNREACHABLE-RULING.md), proofs in each reason.
+
+[[coverage.exclusions]]
+file = "src/community/root_board.rs"
+line = 165
+source = "if passport.root_board.as_ref() != Some(&current) {"
+reason = "Every finish path verifies and finishes at the same now (finish_root_board_with/_account_with -> finish_verified; begin callers pin verified_at == now, community.rs L286,L319,L341,L361,L382,L401). For fixed now and epoch the root descriptor is unique: cplc@bf23b4f policy/root_board.rs L178-204 validate_root_board pins the issuer and the epoch, requires cohort_start <= now < expires_at and >= the stored floor; cpsd@66ce30c root_board.rs L79-90 makes cohort_start a multiple of the 30-day cohort and expires_at derived. A later-cohort publication fails the lookup at L163 instead. So the passport's descriptor always equals the current one once the snapshot is unchanged. Locked dependency sources read for this proof (crate@lockrev path sha256): cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy/root_board.rs sha256 9f443c7d636d1887a336be87d309febcaa0354d72b07f6f88b8357f9b8721ac8; cpsd@66ce30c0782ec4d15550d9ebb182ee9854281515 src/root_board.rs sha256 c6f4035601eb10dc344085ce16c855f83e8632338887b914975bebde25f0f678;"
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+branch = { block = 0, id = 0 }
+
+[coverage.exclusions.evidence_sources]
+"src/community/root_board.rs" = "3a14bcf0efce74667a65321d5b28390e3c9e28907e5b066e94a148990aca19d3"
+"src/community.rs" = "cad5c4814af036bfa23b31b3f73b0f639168814ab3b46fe0baae3ded8ff45a73"
+
+[[coverage.exclusions]]
+file = "src/community/root_board.rs"
+line = 166
+source = "return Err(Error::Policy);"
+reason = "Only reachable through the descriptor mismatch at line 165 (branch 0), see that entry. Locked dependency sources read for this proof (crate@lockrev path sha256): cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy/root_board.rs sha256 9f443c7d636d1887a336be87d309febcaa0354d72b07f6f88b8357f9b8721ac8; cpsd@66ce30c0782ec4d15550d9ebb182ee9854281515 src/root_board.rs sha256 c6f4035601eb10dc344085ce16c855f83e8632338887b914975bebde25f0f678;"
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+
+[coverage.exclusions.evidence_sources]
+"src/community/root_board.rs" = "3a14bcf0efce74667a65321d5b28390e3c9e28907e5b066e94a148990aca19d3"
+"src/community.rs" = "cad5c4814af036bfa23b31b3f73b0f639168814ab3b46fe0baae3ded8ff45a73"
+
+[[coverage.exclusions]]
+file = "src/community/root_issuance/begin.rs"
+line = 48
+source = "if self.root_board || Arc::ptr_eq(&self.policy, &issuer.policy) {"
+reason = "RootBoardIssuer has private fields and a private new (root_issuance.rs L12-34); its only constructor is root_board_issuer (begin.rs L18-36), which runs after if !self.root_board return. Each Community owns its own policy Arc, Community is not Clone and root_board is immutable, so Arc::ptr_eq(self.policy, issuer.policy) being true implies self.root_board, which short-circuits first."
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+branch = { block = 1, id = 2 }
+
+[coverage.exclusions.evidence_sources]
+"src/community/root_issuance.rs" = "183856996e403d458ffd400b5af49aa7397e3431e9b7adfc297e6ac8d9f1ad09"
+"src/community/root_issuance/begin.rs" = "1f7da3902ca0803fc1e716f1601fac973da568d234bca2efd1ccbef99b717656"
+"src/community/root_issuance/finish.rs" = "56baaf9fb6cb35821c8bdd3dc93bf98d057ac603f7582d46262063d9b7a81fae"
+"src/community.rs" = "cad5c4814af036bfa23b31b3f73b0f639168814ab3b46fe0baae3ded8ff45a73"
+
+[[coverage.exclusions]]
+file = "src/community/root_issuance/finish.rs"
+line = 29
+source = "|| Arc::ptr_eq(&self.policy, &issuer.policy)"
+reason = "Same as begin.rs line 48: ptr_eq true implies root_board, which the first operand already refused."
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+branch = { block = 0, id = 0 }
+
+[coverage.exclusions.evidence_sources]
+"src/community/root_issuance.rs" = "183856996e403d458ffd400b5af49aa7397e3431e9b7adfc297e6ac8d9f1ad09"
+"src/community/root_issuance/begin.rs" = "1f7da3902ca0803fc1e716f1601fac973da568d234bca2efd1ccbef99b717656"
+"src/community/root_issuance/finish.rs" = "56baaf9fb6cb35821c8bdd3dc93bf98d057ac603f7582d46262063d9b7a81fae"
+"src/community.rs" = "cad5c4814af036bfa23b31b3f73b0f639168814ab3b46fe0baae3ded8ff45a73"
+
+[[coverage.exclusions]]
+file = "src/community/root_issuance/finish.rs"
+line = 50
+source = "if verified.source_community().as_bytes() != lease.community().as_bytes()"
+reason = "source_community is the community of the clone of challenge.context (cpsd@66ce30c root_board/issuance.rs L235-315); finish.rs L30 already required it to equal self.community; the lease community is Membership::community(), equal to the construction name (community.rs L148-158; cmbr@987b27d membership.rs L155-157, membership/roles.rs L17-110). Locked dependency sources read for this proof (crate@lockrev path sha256): cpsd@66ce30c0782ec4d15550d9ebb182ee9854281515 src/root_board/issuance.rs sha256 4445c085ad56c92c511c7321c4241bccd8b41a6aa61391d37f9aeaedfc943069; cmbr@987b27d859e73430b4fb56e58247db6e48e1cfa3 src/membership.rs sha256 c7f501bd353da792e0d3654522f0160335a7f69119928df3a22abbc566b276c4; cmbr@987b27d859e73430b4fb56e58247db6e48e1cfa3 src/membership/roles.rs sha256 973a4c9b1875fda097044bac1dfc7cd46e68245bcc7a85f6f00b02e4db6b57a9;"
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+branch = { block = 0, id = 0 }
+
+[coverage.exclusions.evidence_sources]
+"src/community/root_issuance/finish.rs" = "56baaf9fb6cb35821c8bdd3dc93bf98d057ac603f7582d46262063d9b7a81fae"
+"src/community.rs" = "cad5c4814af036bfa23b31b3f73b0f639168814ab3b46fe0baae3ded8ff45a73"
+
+[[coverage.exclusions]]
+file = "src/community/root_issuance/finish.rs"
+line = 71
+source = "if direct != checked_at || direct < now || direct > challenge.context.deadline() {"
+reason = "now is the last LiveTime::release, which sets observed = now (root_issuance.rs L106-141); inside the closure observe() either fails (mapped to Transition at finish.rs L70) or returns a value >= observed >= now, so direct < now cannot hold."
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+branch = { block = 1, id = 2 }
+
+[coverage.exclusions.evidence_sources]
+"src/community/root_issuance.rs" = "183856996e403d458ffd400b5af49aa7397e3431e9b7adfc297e6ac8d9f1ad09"
+"src/community/root_issuance/finish.rs" = "56baaf9fb6cb35821c8bdd3dc93bf98d057ac603f7582d46262063d9b7a81fae"
+
+[[coverage.exclusions]]
+file = "src/community/root_issuance.rs"
+line = 46
+source = "if policy.key_ring().map_err(policy_error)?.issuer().as_bytes()"
+reason = "The ring issuer equals the community name at construction (community.rs L148-176). cplc@bf23b4f policy.rs L78-84 and L941 check_issuer at open and create; csgn@e33d6c9 transition.rs L70-111 requires previous.issuer == next.issuer, so the issuer is invariant for the life of the Policy. Locked dependency sources read for this proof (crate@lockrev path sha256): cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy.rs sha256 15c707a5051bf0b20e43450fd85c6b980b71422946b728db9af77dd55c3d5307; csgn@e33d6c943d83328ee91f7804d833c9d3be3ac4cf src/transition.rs sha256 087ec22998ccf7fd166bd8449fa6a5475b6c119dd7b72fb76885e849b32db614;"
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+branch = { block = 0, id = 0 }
+
+[coverage.exclusions.evidence_sources]
+"src/community/root_issuance.rs" = "183856996e403d458ffd400b5af49aa7397e3431e9b7adfc297e6ac8d9f1ad09"
+"src/community/root_issuance/begin.rs" = "1f7da3902ca0803fc1e716f1601fac973da568d234bca2efd1ccbef99b717656"
+"src/community.rs" = "cad5c4814af036bfa23b31b3f73b0f639168814ab3b46fe0baae3ded8ff45a73"
+
+[[coverage.exclusions]]
+file = "src/community/root_issuance.rs"
+line = 48
+source = "|| descriptor.community() != self.store.community()"
+reason = "cplc@bf23b4f policy/root_board.rs L178-204 validate_root_board requires the descriptor community to equal state.community, which is the store community and the ring issuer (policy.rs L78-84), equal to the community name (community.rs L148-158). Locked dependency sources read for this proof (crate@lockrev path sha256): cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy/root_board.rs sha256 9f443c7d636d1887a336be87d309febcaa0354d72b07f6f88b8357f9b8721ac8; cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy.rs sha256 15c707a5051bf0b20e43450fd85c6b980b71422946b728db9af77dd55c3d5307;"
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+branch = { block = 0, id = 0 }
+
+[coverage.exclusions.evidence_sources]
+"src/community/root_issuance.rs" = "183856996e403d458ffd400b5af49aa7397e3431e9b7adfc297e6ac8d9f1ad09"
+"src/community.rs" = "cad5c4814af036bfa23b31b3f73b0f639168814ab3b46fe0baae3ded8ff45a73"
+
+[[coverage.exclusions]]
+file = "src/community/root_issuance.rs"
+line = 50
+source = "|| now >= until"
+reason = "until is the signed valid_until of the retained publication (cplc@bf23b4f policy/root_board.rs L146-175, cbcn@7d15de2 root_board.rs L31-70); csgn@e33d6c9 ring.rs L299-336 verify refuses when now >= valid_until at the same now, so a returned descriptor always has now < until. Locked dependency sources read for this proof (crate@lockrev path sha256): cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy/root_board.rs sha256 9f443c7d636d1887a336be87d309febcaa0354d72b07f6f88b8357f9b8721ac8; cbcn@7d15de2782e3b0392976cd01ab4fec28b6e6f572 src/root_board.rs sha256 94bdea3d087c426a00ee0ff254eee2bbabed9be0d24a05bc9e1d0126f6489452; csgn@e33d6c943d83328ee91f7804d833c9d3be3ac4cf src/ring.rs sha256 2da3e5b0703308288acf6ceb4e70d2328fc692bbf1bfbc8b8f398126af84cdd4;"
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+branch = { block = 0, id = 0 }
+
+[coverage.exclusions.evidence_sources]
+"src/community/root_issuance.rs" = "183856996e403d458ffd400b5af49aa7397e3431e9b7adfc297e6ac8d9f1ad09"
+
+[[coverage.exclusions]]
+file = "src/community/root_issuance.rs"
+line = 98
+source = "if lease.community().as_bytes() != community.as_bytes()"
+reason = "RoleLease is built only in role_until with community = the Membership community (cmbr@987b27d membership/roles.rs L17-110, membership.rs L155-157), which new_selected requires to equal the engine community (community.rs L155); every caller passes a lease from self.membership with &self.community (begin.rs L54-59, finish.rs L37-42, L113-117). Locked dependency sources read for this proof (crate@lockrev path sha256): cmbr@987b27d859e73430b4fb56e58247db6e48e1cfa3 src/membership/roles.rs sha256 973a4c9b1875fda097044bac1dfc7cd46e68245bcc7a85f6f00b02e4db6b57a9; cmbr@987b27d859e73430b4fb56e58247db6e48e1cfa3 src/membership.rs sha256 c7f501bd353da792e0d3654522f0160335a7f69119928df3a22abbc566b276c4;"
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+branch = { block = 0, id = 0 }
+
+[coverage.exclusions.evidence_sources]
+"src/community/root_issuance.rs" = "183856996e403d458ffd400b5af49aa7397e3431e9b7adfc297e6ac8d9f1ad09"
+"src/community/root_issuance/begin.rs" = "1f7da3902ca0803fc1e716f1601fac973da568d234bca2efd1ccbef99b717656"
+"src/community/root_issuance/finish.rs" = "56baaf9fb6cb35821c8bdd3dc93bf98d057ac603f7582d46262063d9b7a81fae"
+"src/community.rs" = "cad5c4814af036bfa23b31b3f73b0f639168814ab3b46fe0baae3ded8ff45a73"
+
+[[coverage.exclusions]]
+file = "src/community/accounting/succession.rs"
+line = 41
+source = "let cgts::HostResponse::AdmissionKeys(installed) = response else {"
+reason = "Both Service impls answer ReconcileAdmissionKeys with AdmissionKeys (cgts@6a53482 account.rs L15-60, account/enrollment.rs L28-70, account/host.rs L117-140); the combined service delegates to the ledger and host does not rewrite the response, so the let-else mismatch arm cannot be taken. Locked dependency sources read for this proof (crate@lockrev path sha256): cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account.rs sha256 2e034def39de818e2163f4af67ba9007db775d781374b6e77a5213e648fcda1d; cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account/enrollment.rs sha256 bb0d0856001bd15753e4fe9d58f061dd0f39270d87356c7e6c5b8ab4d7fd4dbd; cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account/host.rs sha256 eb0fbf03bbe7bc194f6aa2ba8a860b2c8ac5e66cca9438a6b0694efd8376f6e7;"
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+branch = { block = 0, id = 1 }
+
+[coverage.exclusions.evidence_sources]
+"src/community/accounting/succession.rs" = "5117091b7e3cfa528ecb3659b22883857afac83a368b5b0650dddee8b74eb02e"
+
+[[coverage.exclusions]]
+file = "src/community/accounting/succession.rs"
+line = 42
+source = "return Err(Error::Reconcile);"
+reason = "The let-else mismatch arm of line 41 (branch 1); see that entry. Locked dependency sources read for this proof (crate@lockrev path sha256): cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account.rs sha256 2e034def39de818e2163f4af67ba9007db775d781374b6e77a5213e648fcda1d; cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account/enrollment.rs sha256 bb0d0856001bd15753e4fe9d58f061dd0f39270d87356c7e6c5b8ab4d7fd4dbd; cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account/host.rs sha256 eb0fbf03bbe7bc194f6aa2ba8a860b2c8ac5e66cca9438a6b0694efd8376f6e7;"
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+
+[coverage.exclusions.evidence_sources]
+"src/community/accounting/succession.rs" = "5117091b7e3cfa528ecb3659b22883857afac83a368b5b0650dddee8b74eb02e"
+
+[[coverage.exclusions]]
+file = "src/community/accounting/succession.rs"
+line = 47
+source = "if installed != expected"
+reason = "cblc@97cb9d7 accounting_ledger/admission_keys/reconcile.rs L45-130 returns next only after next == request.target (L102-108) or the installed state equal to it; expected is request.target.clone() (succession.rs L33-35), so installed == expected. Locked dependency sources read for this proof (crate@lockrev path sha256): cblc@97cb9d7719eccd8303d192e91ff70a93508551ac src/accounting_ledger/admission_keys/reconcile.rs sha256 bee3fb3d036de14cc018a5521e6dc0f334087c4d8fb798fdde7f8cc1e9c93ee8;"
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+branch = { block = 0, id = 0 }
+
+[coverage.exclusions.evidence_sources]
+"src/community/accounting/succession.rs" = "5117091b7e3cfa528ecb3659b22883857afac83a368b5b0650dddee8b74eb02e"
+
+[[coverage.exclusions]]
+file = "src/community/accounting/succession.rs"
+line = 48
+source = "|| actual_target(&policy)?.target != expected"
+reason = "The Policy is the owned lock guard held across the native call (succession.rs L29-38; cgts@6a53482 account/host.rs L117-140 returns the same guard). actual_target reads the in-memory transitions and ring (cplc@bf23b4f policy.rs L177-190), which change only through update(&mut) (csgn@e33d6c9 storage.rs L198-230); nothing can mutate them under the guard. Locked dependency sources read for this proof (crate@lockrev path sha256): cgts@6a53482b481c48ca043dde47a57192662ca3a60b src/account/host.rs sha256 eb0fbf03bbe7bc194f6aa2ba8a860b2c8ac5e66cca9438a6b0694efd8376f6e7; cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy.rs sha256 15c707a5051bf0b20e43450fd85c6b980b71422946b728db9af77dd55c3d5307; csgn@e33d6c943d83328ee91f7804d833c9d3be3ac4cf src/storage.rs sha256 eb03f586480deb0169990bb1aed4b68f100fa5503f43df1016f1c2c62a1f1348;"
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+branch = { block = 0, id = 0 }
+
+[coverage.exclusions.evidence_sources]
+"src/community/accounting/succession.rs" = "5117091b7e3cfa528ecb3659b22883857afac83a368b5b0650dddee8b74eb02e"
+
+[[coverage.exclusions]]
+file = "src/community/accounting/authority.rs"
+line = 91
+source = "|| observed >= state.snapshot.valid_until"
+reason = "prepare refuses a grant whose expiry is after configuration.valid_until (L242); State.snapshot is that configuration (L261) and State.grant that grant (L262); MemberCommit::new has the single caller at L254. Line 90 is evaluated first, so when line 91 is reached observed < grant.expires_at <= snapshot.valid_until: the operand cannot be true for any caller, a direct call included."
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+branch = { block = 0, id = 0 }
+
+[coverage.exclusions.evidence_sources]
+"src/community/accounting/authority.rs" = "67865b13d7262c727754aaa6bacda2b4fbc975b68fc861767265a6a86db27b09"
+
+[[coverage.exclusions]]
+file = "src/community/accounting/authority.rs"
+line = 92
+source = "|| observed >= state.snapshot.passport.valid_until"
+reason = "Same as line 91 through L243 (passport.valid_until): observed < grant.expires_at <= snapshot.passport.valid_until."
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+branch = { block = 0, id = 0 }
+
+[coverage.exclusions.evidence_sources]
+"src/community/accounting/authority.rs" = "67865b13d7262c727754aaa6bacda2b4fbc975b68fc861767265a6a86db27b09"
+
+[[coverage.exclusions]]
+file = "src/community/accounting/authority.rs"
+line = 103
+source = "if rules.community != state.snapshot.rules.community"
+reason = "Both snapshots are built from the same argument state.community: settings() calls active.snapshot(&state.community, ..) (cplc@bf23b4f policy.rs L119-127, L242-249) and crbk@3e4fdae storage.rs L51-66 sets community from it; current() refuses a changed store. Locked dependency sources read for this proof (crate@lockrev path sha256): cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy.rs sha256 15c707a5051bf0b20e43450fd85c6b980b71422946b728db9af77dd55c3d5307; crbk@3e4fdae8857f6e9b44df5e1eb0ab1973c32060a4 src/storage.rs sha256 335b296896ce655bb6ef1233741113093386b37ee5862485f4380e0e55b67c42;"
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+branch = { block = 0, id = 0 }
+
+[coverage.exclusions.evidence_sources]
+"src/community/accounting/authority.rs" = "67865b13d7262c727754aaa6bacda2b4fbc975b68fc861767265a6a86db27b09"
+"src/community.rs" = "cad5c4814af036bfa23b31b3f73b0f639168814ab3b46fe0baae3ded8ff45a73"
+
+[[coverage.exclusions]]
+file = "src/community/accounting/authority.rs"
+line = 107
+source = "|| u64::from("
+reason = "schema() reads the in-memory StoredPolicy (cplc@bf23b4f policy.rs L129-139, L231-233); only commit() changes it and needs &mut, which check never uses. prepare's own verified_settings commit keeps the schema (policy.rs L718-735). Locked dependency sources read for this proof (crate@lockrev path sha256): cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy.rs sha256 15c707a5051bf0b20e43450fd85c6b980b71422946b728db9af77dd55c3d5307;"
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+branch = { block = 0, id = 0 }
+
+[coverage.exclusions.evidence_sources]
+"src/community/accounting/authority.rs" = "67865b13d7262c727754aaa6bacda2b4fbc975b68fc861767265a6a86db27b09"
+"src/community.rs" = "cad5c4814af036bfa23b31b3f73b0f639168814ab3b46fe0baae3ded8ff45a73"
+
+[[coverage.exclusions]]
+file = "src/community/accounting/authority.rs"
+line = 115
+source = "|| state.policy.key_ring().map_err(policy_error)?.to_cbor()"
+reason = "The ring lives in memory and changes only through rotate or prune via update(&mut) (cplc@bf23b4f policy.rs L177-184; csgn@e33d6c9 storage.rs L224-230). Signing in prepare's verified_settings changes active_signed_until, not the ring CBOR: signed_until is encoded only for retired keys (csgn signer.rs L172-210, L295-305; ring.rs L87-112). Locked dependency sources read for this proof (crate@lockrev path sha256): cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy.rs sha256 15c707a5051bf0b20e43450fd85c6b980b71422946b728db9af77dd55c3d5307; csgn@e33d6c943d83328ee91f7804d833c9d3be3ac4cf src/storage.rs sha256 eb03f586480deb0169990bb1aed4b68f100fa5503f43df1016f1c2c62a1f1348; csgn@e33d6c943d83328ee91f7804d833c9d3be3ac4cf src/signer.rs sha256 17758e76f3f8928538f3bd86661b9e5c4bbf6ae36d69a57cf5df52890f151630; csgn@e33d6c943d83328ee91f7804d833c9d3be3ac4cf src/ring.rs sha256 2da3e5b0703308288acf6ceb4e70d2328fc692bbf1bfbc8b8f398126af84cdd4;"
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+branch = { block = 0, id = 0 }
+
+[coverage.exclusions.evidence_sources]
+"src/community/accounting/authority.rs" = "67865b13d7262c727754aaa6bacda2b4fbc975b68fc861767265a6a86db27b09"
+
+[[coverage.exclusions]]
+file = "src/community/accounting/authority.rs"
+line = 133
+source = ".map_err(|_| Error::Membership)?;"
+reason = "The same grant.chat_public_key was decoded the same way at prepare L227-231, which returns on failure, and the grant was cloned unchanged into State at L262."
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+
+[coverage.exclusions.evidence_sources]
+"src/community/accounting/authority.rs" = "67865b13d7262c727754aaa6bacda2b4fbc975b68fc861767265a6a86db27b09"
+
+[[coverage.exclusions]]
+file = "src/community/accounting/authority.rs"
+line = 135
+source = "if facts.community != grant.community_id"
+reason = "facts.community is lease.community = Membership::community() = storage.community() (cmbr@987b27d membership/source.rs L34-133, L140-241; membership.rs L155-157); prepare's facts used the same string and required it to equal grant.community_id (authority.rs L232). Locked dependency sources read for this proof (crate@lockrev path sha256): cmbr@987b27d859e73430b4fb56e58247db6e48e1cfa3 src/membership/source.rs sha256 775f16cea7feb6411946da524956582a08bc5903d7c6a31c10f68b8e74cd688b; cmbr@987b27d859e73430b4fb56e58247db6e48e1cfa3 src/membership.rs sha256 c7f501bd353da792e0d3654522f0160335a7f69119928df3a22abbc566b276c4;"
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+branch = { block = 0, id = 0 }
+
+[coverage.exclusions.evidence_sources]
+"src/community/accounting/authority.rs" = "67865b13d7262c727754aaa6bacda2b4fbc975b68fc861767265a6a86db27b09"
+
+[[coverage.exclusions]]
+file = "src/community/accounting/authority.rs"
+line = 136
+source = "|| facts.member != grant.pseudonym"
+reason = "facts.member is lease.member, the subject passed to membership(); prepare required that subject to equal current.subject() and grant.pseudonym (L216, L233) (cmbr@987b27d membership/source.rs L34-133, L140-241). Locked dependency sources read for this proof (crate@lockrev path sha256): cmbr@987b27d859e73430b4fb56e58247db6e48e1cfa3 src/membership/source.rs sha256 775f16cea7feb6411946da524956582a08bc5903d7c6a31c10f68b8e74cd688b;"
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+branch = { block = 0, id = 0 }
+
+[coverage.exclusions.evidence_sources]
+"src/community/accounting/authority.rs" = "67865b13d7262c727754aaa6bacda2b4fbc975b68fc861767265a6a86db27b09"
+
+[[coverage.exclusions]]
+file = "src/community/accounting/authority.rs"
+line = 137
+source = "|| facts.state != crbk::MembershipState::Admitted"
+reason = "check_source returns Err unless the row is Admitted (cmbr@987b27d membership/source.rs L68-73) and reports row.state().membership() (L128); cnrl@79ed974 model.rs L71-78 maps Admitted to Admitted. Locked dependency sources read for this proof (crate@lockrev path sha256): cmbr@987b27d859e73430b4fb56e58247db6e48e1cfa3 src/membership/source.rs sha256 775f16cea7feb6411946da524956582a08bc5903d7c6a31c10f68b8e74cd688b; cnrl@79ed974e3465bd20d553ced213f610339185d1d5 src/model.rs sha256 ed45d7ae027f15d39ae24503cb465d63ddb2f39692ff7362fc00abda7f0ccd63;"
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+branch = { block = 0, id = 0 }
+
+[coverage.exclusions.evidence_sources]
+"src/community/accounting/authority.rs" = "67865b13d7262c727754aaa6bacda2b4fbc975b68fc861767265a6a86db27b09"
+
+[[coverage.exclusions]]
+file = "src/community/accounting/authority.rs"
+line = 138
+source = "|| facts.lease_end < grant.expires_at"
+reason = "facts.lease_end is lease.valid_until (cmbr@987b27d membership/source.rs L130), the same lease_end prepare checked against the grant (authority.rs L240): membership() sets both from one value (source.rs L222, L231). Locked dependency sources read for this proof (crate@lockrev path sha256): cmbr@987b27d859e73430b4fb56e58247db6e48e1cfa3 src/membership/source.rs sha256 775f16cea7feb6411946da524956582a08bc5903d7c6a31c10f68b8e74cd688b;"
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+branch = { block = 0, id = 0 }
+
+[coverage.exclusions.evidence_sources]
+"src/community/accounting/authority.rs" = "67865b13d7262c727754aaa6bacda2b4fbc975b68fc861767265a6a86db27b09"
+
+[[coverage.exclusions]]
+file = "src/community/accounting/authority.rs"
+line = 140
+source = "|| grant.policy_epoch != rules.policy_epoch"
+reason = "Reached only when 104 and 105 are false. grant.policy_epoch equals the verified_settings(now) epoch (L234), which verify_snapshot checks against epoch(now) (cplc@bf23b4f verification.rs L20-45, policy.rs L236-249, L718-735); that is the snapshot_locked epoch at the same now. Locked dependency sources read for this proof (crate@lockrev path sha256): cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy.rs sha256 15c707a5051bf0b20e43450fd85c6b980b71422946b728db9af77dd55c3d5307; cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/verification.rs sha256 c2e1f9e84ae1471b705ce69e98449888a770444d439df6d0a929f8bba2c4a2c8;"
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+branch = { block = 0, id = 0 }
+
+[coverage.exclusions.evidence_sources]
+"src/community/accounting/authority.rs" = "67865b13d7262c727754aaa6bacda2b4fbc975b68fc861767265a6a86db27b09"
+
+[[coverage.exclusions]]
+file = "src/community/accounting/authority.rs"
+line = 141
+source = "|| grant.passport_policy_digest"
+reason = "L235-236 required the grant digest to equal configuration.passport.digest() and State.snapshot is that configuration (L261): both operands are the same constant."
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+branch = { block = 0, id = 0 }
+
+[coverage.exclusions.evidence_sources]
+"src/community/accounting/authority.rs" = "67865b13d7262c727754aaa6bacda2b4fbc975b68fc861767265a6a86db27b09"
+
+[[coverage.exclusions]]
+file = "src/community/accounting/authority.rs"
+line = 149
+source = "if current.trust.community_id != expected.trust.community_id"
+reason = "Both sides are snapshot.rules.community of the same snapshot values (L249-266, L279-317); state.snapshot is a fixed copy."
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+branch = { block = 0, id = 0 }
+
+[coverage.exclusions.evidence_sources]
+"src/community/accounting/authority.rs" = "67865b13d7262c727754aaa6bacda2b4fbc975b68fc861767265a6a86db27b09"
+
+[[coverage.exclusions]]
+file = "src/community/accounting/authority.rs"
+line = 150
+source = "|| current.trust.policy_digest != expected.trust.policy_digest"
+reason = "admission_policy_digest comes from the in-memory Balance publication (cplc@bf23b4f policy/balance.rs L55-79, policy.rs L119-139); republishing needs &mut, excluded under the held guard. Locked dependency sources read for this proof (crate@lockrev path sha256): cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy/balance.rs sha256 0e4b1a063d76c4519b3d125123ea7ae14a3db4669d7512b5a009586b79513cfe; cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy.rs sha256 15c707a5051bf0b20e43450fd85c6b980b71422946b728db9af77dd55c3d5307;"
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+branch = { block = 0, id = 0 }
+
+[coverage.exclusions.evidence_sources]
+"src/community/accounting/authority.rs" = "67865b13d7262c727754aaa6bacda2b4fbc975b68fc861767265a6a86db27b09"
+
+[[coverage.exclusions]]
+file = "src/community/accounting/authority.rs"
+line = 151
+source = "|| current.trust.policy_keys.to_cbor()"
+reason = "The rings are constant (see line 115) and both sides are key_ring() under the same guard (cplc@bf23b4f policy.rs L177-184). Locked dependency sources read for this proof (crate@lockrev path sha256): cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy.rs sha256 15c707a5051bf0b20e43450fd85c6b980b71422946b728db9af77dd55c3d5307; csgn@e33d6c943d83328ee91f7804d833c9d3be3ac4cf src/storage.rs sha256 eb03f586480deb0169990bb1aed4b68f100fa5503f43df1016f1c2c62a1f1348;"
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+branch = { block = 0, id = 0 }
+
+[coverage.exclusions.evidence_sources]
+"src/community/accounting/authority.rs" = "67865b13d7262c727754aaa6bacda2b4fbc975b68fc861767265a6a86db27b09"
+
+[[coverage.exclusions]]
+file = "src/community/accounting/authority.rs"
+line = 153
+source = "|| current.policy_epoch != expected.policy_epoch"
+reason = "Same snapshot: snapshot.rules.policy_epoch on both sides."
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+branch = { block = 0, id = 0 }
+
+[coverage.exclusions.evidence_sources]
+"src/community/accounting/authority.rs" = "67865b13d7262c727754aaa6bacda2b4fbc975b68fc861767265a6a86db27b09"
+
+[[coverage.exclusions]]
+file = "src/community/accounting/authority.rs"
+line = 154
+source = "|| current.passport_policy_digest != expected.passport_policy_digest"
+reason = "Same snapshot: snapshot.passport.digest() on both sides."
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+branch = { block = 0, id = 0 }
+
+[coverage.exclusions.evidence_sources]
+"src/community/accounting/authority.rs" = "67865b13d7262c727754aaa6bacda2b4fbc975b68fc861767265a6a86db27b09"
+
+[[coverage.exclusions]]
+file = "src/community/accounting/authority.rs"
+line = 156
+source = "return Err(Error::Policy);"
+reason = "The disjunction of the operands at lines 149-154; see those entries. Locked dependency sources read for this proof (crate@lockrev path sha256): cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy.rs sha256 15c707a5051bf0b20e43450fd85c6b980b71422946b728db9af77dd55c3d5307;"
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+
+[coverage.exclusions.evidence_sources]
+"src/community/accounting/authority.rs" = "67865b13d7262c727754aaa6bacda2b4fbc975b68fc861767265a6a86db27b09"
+
+[[coverage.exclusions]]
+file = "src/community/accounting/authority.rs"
+line = 217
+source = "|| facts.community != community_text(&self.community)?"
+reason = "facts.community is storage.community() = Membership::community(), equal to the community name (community.rs L155; cmbr@987b27d membership/source.rs L216-224, membership.rs L155-157). Locked dependency sources read for this proof (crate@lockrev path sha256): cmbr@987b27d859e73430b4fb56e58247db6e48e1cfa3 src/membership/source.rs sha256 775f16cea7feb6411946da524956582a08bc5903d7c6a31c10f68b8e74cd688b; cmbr@987b27d859e73430b4fb56e58247db6e48e1cfa3 src/membership.rs sha256 c7f501bd353da792e0d3654522f0160335a7f69119928df3a22abbc566b276c4;"
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+branch = { block = 0, id = 0 }
+
+[coverage.exclusions.evidence_sources]
+"src/community/accounting/authority.rs" = "67865b13d7262c727754aaa6bacda2b4fbc975b68fc861767265a6a86db27b09"
+"src/community.rs" = "cad5c4814af036bfa23b31b3f73b0f639168814ab3b46fe0baae3ded8ff45a73"
+
+[[coverage.exclusions]]
+file = "src/community/accounting/authority.rs"
+line = 218
+source = "|| facts.state != crbk::MembershipState::Admitted"
+reason = "membership() refuses a row that is not Admitted (cmbr@987b27d membership/source.rs L167-177) and reports row.state().membership() (cnrl@79ed974 model.rs L71-78), which is Admitted. Locked dependency sources read for this proof (crate@lockrev path sha256): cmbr@987b27d859e73430b4fb56e58247db6e48e1cfa3 src/membership/source.rs sha256 775f16cea7feb6411946da524956582a08bc5903d7c6a31c10f68b8e74cd688b; cnrl@79ed974e3465bd20d553ced213f610339185d1d5 src/model.rs sha256 ed45d7ae027f15d39ae24503cb465d63ddb2f39692ff7362fc00abda7f0ccd63;"
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+branch = { block = 0, id = 0 }
+
+[coverage.exclusions.evidence_sources]
+"src/community/accounting/authority.rs" = "67865b13d7262c727754aaa6bacda2b4fbc975b68fc861767265a6a86db27b09"
+
+[[coverage.exclusions]]
+file = "src/community/accounting/authority.rs"
+line = 219
+source = "|| facts.lease_end <= now"
+reason = "membership() refuses lease_end <= now (the lifetime filter, cmbr@987b27d membership/source.rs L195-235) and reports that same lease_end. Locked dependency sources read for this proof (crate@lockrev path sha256): cmbr@987b27d859e73430b4fb56e58247db6e48e1cfa3 src/membership/source.rs sha256 775f16cea7feb6411946da524956582a08bc5903d7c6a31c10f68b8e74cd688b;"
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+branch = { block = 0, id = 0 }
+
+[coverage.exclusions.evidence_sources]
+"src/community/accounting/authority.rs" = "67865b13d7262c727754aaa6bacda2b4fbc975b68fc861767265a6a86db27b09"
+
+[[coverage.exclusions]]
+file = "src/community/accounting/authority.rs"
+line = 221
+source = "return Err(Error::Membership);"
+reason = "The disjunction of the operands at lines 216-219; see those entries. Locked dependency sources read for this proof (crate@lockrev path sha256): cmbr@987b27d859e73430b4fb56e58247db6e48e1cfa3 src/membership/source.rs sha256 775f16cea7feb6411946da524956582a08bc5903d7c6a31c10f68b8e74cd688b; cnrl@79ed974e3465bd20d553ced213f610339185d1d5 src/model.rs sha256 ed45d7ae027f15d39ae24503cb465d63ddb2f39692ff7362fc00abda7f0ccd63;"
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+
+[coverage.exclusions.evidence_sources]
+"src/community/accounting/authority.rs" = "67865b13d7262c727754aaa6bacda2b4fbc975b68fc861767265a6a86db27b09"
+
+[[coverage.exclusions]]
+file = "src/community/accounting/authority.rs"
+line = 305
+source = "if material.policy_epoch != snapshot.rules.policy_epoch {"
+reason = "balance_publication(now) verifies the header policyEpoch against epoch(now) (cplc@bf23b4f policy/balance.rs L55-79; cbcn@7d15de2 balance.rs L18-58). material.policy_epoch is the same JSON field (camelCase, deny_unknown_fields; cblc@97cb9d7 publication.rs L19-40). Every caller's snapshot.rules.policy_epoch is epoch(now) at that same now: prepare L250, capture_checkpoint and slot_current (enrollment.rs L192-248) and check L148 after L104-105. Locked dependency sources read for this proof (crate@lockrev path sha256): cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy/balance.rs sha256 0e4b1a063d76c4519b3d125123ea7ae14a3db4669d7512b5a009586b79513cfe; cbcn@7d15de2782e3b0392976cd01ab4fec28b6e6f572 src/balance.rs sha256 b44908f82a499856d55f979a01019dce43660bfcddb8e680b527d1259e63fd04; cblc@97cb9d7719eccd8303d192e91ff70a93508551ac src/publication.rs sha256 c6bdf3cd59551cb4f9ef8061cbdb4669e6c9faa37b1200c9bffc6abe71db5561;"
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+branch = { block = 0, id = 0 }
+
+[coverage.exclusions.evidence_sources]
+"src/community/accounting/authority.rs" = "67865b13d7262c727754aaa6bacda2b4fbc975b68fc861767265a6a86db27b09"
+"src/community/accounting/enrollment.rs" = "c14f2c9d8e7f27c49acd8b81f30e079b1f037b163fb8e4b2117df10db382a84b"
+
+[[coverage.exclusions]]
+file = "src/community/accounting/authority.rs"
+line = 306
+source = "return Err(Error::Policy);"
+reason = "The epoch mismatch arm of line 305; see that entry. Locked dependency sources read for this proof (crate@lockrev path sha256): cplc@bf23b4fff7e6e8be0cdba1bbf678222e95f16cab src/policy/balance.rs sha256 0e4b1a063d76c4519b3d125123ea7ae14a3db4669d7512b5a009586b79513cfe; cbcn@7d15de2782e3b0392976cd01ab4fec28b6e6f572 src/balance.rs sha256 b44908f82a499856d55f979a01019dce43660bfcddb8e680b527d1259e63fd04; cblc@97cb9d7719eccd8303d192e91ff70a93508551ac src/publication.rs sha256 c6bdf3cd59551cb4f9ef8061cbdb4669e6c9faa37b1200c9bffc6abe71db5561;"
+evidence = "docs/COVERAGE.md#approved-exclusions"
+targets = ["native"]
+
+[coverage.exclusions.evidence_sources]
+"src/community/accounting/authority.rs" = "67865b13d7262c727754aaa6bacda2b4fbc975b68fc861767265a6a86db27b09"
+"src/community/accounting/enrollment.rs" = "c14f2c9d8e7f27c49acd8b81f30e079b1f037b163fb8e4b2117df10db382a84b"

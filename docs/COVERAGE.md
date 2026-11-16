@@ -27,3 +27,14 @@ Approved by the manager on 2026-11-16, unreachable by type:
 - `src/community/accounting.rs:243` (`_ => return Err(Error::Reconcile)` in
   `publish_account`): the host account owner answers each publication request only with
   its matching response.
+
+Unreachable defensive guards of the admin-board, root-issuance, succession and
+authority code, ruled unreachable by an independent arbiter (2026-11-16) and approved
+by the manager; each `[[coverage.exclusions]]` entry in `.ci/ccid.toml` carries its proof
+(dependency crate, locked revision, path:line and sha256 of the source it was read from)
+in its reason and pins the sha256 of the cmty files it depends on:
+`src/community/root_board.rs` (165, 166), `src/community/root_issuance.rs` (46, 48, 50, 98),
+`src/community/root_issuance/begin.rs` (48), `src/community/root_issuance/finish.rs`
+(29, 50, 71), `src/community/accounting/succession.rs` (41, 42, 47, 48) and
+`src/community/accounting/authority.rs` (91, 92, 103, 107, 115, 133, 135-138, 140, 141,
+149-151, 153, 154, 156, 217-219, 221, 305, 306).
