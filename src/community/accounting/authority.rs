@@ -327,11 +327,12 @@ fn policy_fault(error: cplc::Error) -> Error {
 }
 
 /// A member owner read inside the commit decision. Failed infrastructure
-/// (Unavailable) or another writer on the same row (Busy) means the member could
-/// not be checked: Storage. Every other failure keeps [`member_error`]'s refusal.
+/// (Unavailable), another writer on the same row (Busy) or a read that crossed a
+/// second (Transition, cmbr's same-second rule) means the member could not be
+/// checked: Storage. Every other failure keeps [`member_error`]'s refusal.
 fn member_fault(error: cmbr::Error) -> Error {
     match error {
-        cmbr::Error::Unavailable | cmbr::Error::Busy => Error::Storage,
+        cmbr::Error::Unavailable | cmbr::Error::Busy | cmbr::Error::Transition => Error::Storage,
         _ => member_error(error),
     }
 }
